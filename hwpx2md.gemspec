@@ -18,6 +18,7 @@ Gem::Specification.new do |s|
   s.add_dependency 'nokogiri', '~> 1.18'
   s.add_dependency 'rubyzip',  '~> 3.2'
   s.add_dependency 'kramdown', '~> 2.5'
+  s.add_dependency 'sqlite3',  '~> 2.0'
 
   s.add_development_dependency 'minitest', '~> 5.25'
   s.add_development_dependency 'rake', '~> 13.2'
