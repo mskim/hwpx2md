@@ -1,7 +1,8 @@
 # TODO
 
 ## 2025-10-16
-- create sqllite database schema that can store hwpx file information
+I want to save the hwpx file in sqlite3 db table format
+create sqlite database schema that can store hwpx file information
 - 
 
 

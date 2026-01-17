@@ -88,11 +88,25 @@ end
 ## Math Equations
 
 ```ruby
+# Direct extraction from HWPX
 doc.doc.xpath('//hp:script').each do |node|
   hangul = node.content
   latex = EqToLatex::Converter.new.convert(hangul)
   puts "$#{latex}$"
 end
+
+# EqToLatex Converter options
+converter = EqToLatex::Converter.new
+converter.convert('x sup 2')                    # => "$x^{2}$"
+converter.convert('a over b', dollar_sign: false)  # => "\dfrac{a}{b}"
+converter.convert('sum', display_mode: true)   # => "$\displaystyle \sum$"
+
+# Sample conversions:
+#   'x sup 2'           => '$x^{2}$'
+#   '{a+b} over {c+d}'  => '$\dfrac{a+b}{c+d}$'
+#   'sqrt {x}'          => '$\sqrt{x}$'
+#   'sum from 1 to n'   => '$\sum_{1}^{n}$'
+#   'alpha + beta'      => '$\alpha + \beta$'
 ```
 
 ## Styles
@@ -152,6 +166,14 @@ db.multi_page_paragraphs     # Find all multi-page paragraphs
 db.images_on_page(1)         # Images on page 1
 db.image_position(1)         # Position data for image
 db.image_rect(1)             # Bounding rect { page:, x:, y:, width:, height: }
+
+# Math queries
+db.math_nodes                # All math equations
+db.math_node(1)              # Get equation by ID
+db.paragraphs_with_math      # Find paragraphs containing math
+db.math_in_paragraph(1)      # Get equations in specific paragraph
+db.search_equations('sum')   # Search by equation text or LaTeX
+db.math_summary              # { total_equations:, paragraphs_with_math: }
 
 # Style queries
 db.paragraph_styles          # All paragraph styles

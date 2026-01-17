@@ -324,6 +324,52 @@ module Hwpx2md
         row ? symbolize_keys(row) : nil
       end
 
+      # Get all paragraphs that contain math equations
+      # @return [Array<Hash>]
+      def paragraphs_with_math
+        @db.execute(<<~SQL).map { |r| symbolize_keys(r) }
+          SELECT * FROM paragraphs WHERE has_math = 1 ORDER BY id
+        SQL
+      end
+
+      # Get all math nodes in a specific paragraph
+      # @param paragraph_id [Integer]
+      # @return [Array<Hash>]
+      def math_in_paragraph(paragraph_id)
+        @db.execute(<<~SQL, [paragraph_id]).map { |r| symbolize_keys(r) }
+          SELECT m.*, tr.sequence, tr.paragraph_id
+          FROM math_nodes m
+          JOIN text_runs tr ON tr.math_node_id = m.id
+          WHERE tr.paragraph_id = ?
+          ORDER BY tr.sequence
+        SQL
+      end
+
+      # Search equations by text (searches both original and LaTeX)
+      # @param query [String] search query
+      # @return [Array<Hash>]
+      def search_equations(query)
+        pattern = "%#{query}%"
+        @db.execute(<<~SQL, [pattern, pattern]).map { |r| symbolize_keys(r) }
+          SELECT m.*, tr.paragraph_id, tr.sequence
+          FROM math_nodes m
+          LEFT JOIN text_runs tr ON tr.math_node_id = m.id
+          WHERE m.equation_text LIKE ? OR m.latex_formula LIKE ?
+          ORDER BY m.id
+        SQL
+      end
+
+      # Get math summary statistics
+      # @return [Hash]
+      def math_summary
+        total = @db.get_first_value('SELECT COUNT(*) FROM math_nodes')
+        paragraphs_with = @db.get_first_value('SELECT COUNT(*) FROM paragraphs WHERE has_math = 1')
+        {
+          total_equations: total,
+          paragraphs_with_math: paragraphs_with
+        }
+      end
+
       # ============================================
       # Search
       # ============================================
