@@ -33,6 +33,16 @@ Files checked with `file`; only valid Zip data can be used as fixtures:
 | short.hwpx | raw XML (not usable) |
 | short_sample.hwpx | raw XML (not usable) |
 
+## Naming convention
+
+Fixture basenames MUST be ASCII-safe slugs (lowercase, underscores,
+no spaces or non-ASCII characters). The harness uses the basename
+to generate a Ruby test method name via `define_method`, and
+non-ASCII or whitespace-containing names produce brittle method
+names that `minitest --name` filtering struggles with. Existing
+non-canonical files like `여기는 제목입니다.hwpx` are legacy and
+should not be used as fixtures.
+
 ## Canonical corpus
 
 | Canonical name | Status | Source / mapping | Constructs |

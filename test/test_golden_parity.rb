@@ -48,12 +48,17 @@ class GoldenParityTest < Minitest::Test
       assert_equal(expected_md, actual_md,
         "markdown mismatch for fixture #{name}")
 
+      # Phase 0 note: convert() does not yet pass assets_dir into the Ruby gem,
+      # so this assertion currently compares empty manifests. Phase 1 wires
+      # assets_dir through Hwpx2md::Document#to_markdown and this becomes live.
       expected_assets_dir = File.join(GOLDEN_DIR, "#{name}.assets")
       actual_assets_dir   = GoldenHelpers.tmp_assets_dir(name)
       assert_equal(
         GoldenHelpers.asset_manifest(expected_assets_dir),
         GoldenHelpers.asset_manifest(actual_assets_dir),
-        "asset manifest mismatch for fixture #{name}"
+        "asset manifest mismatch for #{name}:\n" \
+          "  expected: #{GoldenHelpers.asset_manifest(expected_assets_dir).inspect}\n" \
+          "  actual:   #{GoldenHelpers.asset_manifest(actual_assets_dir).inspect}"
       )
     end
   end
