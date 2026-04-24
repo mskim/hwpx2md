@@ -16,8 +16,10 @@ MUST satisfy. A commit that changes this file MUST also touch
 ### Character-run styling
 
 Styling is read from the `hh:charPr` definition referenced by each
-`hp:run/@charPrIDRef`. Inline character overrides on individual runs that
-are not expressed through a referenced `hh:charPr` are ignored.
+`hp:run/@charPrIDRef`. Styling attributes that appear directly on `hp:run`
+or its descendants rather than through a referenced `hh:charPr` definition
+are ignored (for example, an ad-hoc `bold="true"` on `hp:run` that is not
+mediated by `charPrIDRef` produces no `**` wrapping).
 
 | HWPX source                                        | Markdown                    |
 | -------------------------------------------------- | --------------------------- |
@@ -167,8 +169,8 @@ Both implementations MUST apply these rules in the order listed.
 | `[`       | `\[`         | always |
 | `]`       | `\]`         | always |
 | `<`       | `\<`         | always (to keep `<` literal vs. HTML) |
-| `>`       | `\>`         | when at start of line (blockquote) |
-| `#`       | `\#`         | when at start of line |
+| `>`       | `\>`         | when at the start of the paragraph's emitted text or immediately after a `hp:lineBreak` (to prevent blockquote misinterpretation) |
+| `#`       | `\#`         | when at the start of the paragraph's emitted text or immediately after a `hp:lineBreak` (to prevent heading misinterpretation) |
 | `~`       | `\~`         | always (strikethrough collision) |
 | `|`       | `\|`         | inside table cells only |
 
