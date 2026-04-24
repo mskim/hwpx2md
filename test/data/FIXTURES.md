@@ -99,6 +99,14 @@ The following fixtures need to be authored in Hangul Word. For each:
 - [ ] hyperlink.hwpx — one external hyperlink.
 - [ ] kitchen_sink.hwpx — one example of each of the above in a single document.
 
+## Phase-0 deviations
+
+Deviations found during Phase-0 golden authoring. These become Phase 1 bugs to fix.
+Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the label shown.
+
+- table_simple: separator row uses `:---` (explicit left-align) instead of `---` (no colons) as required by spec [ref: spec § Block constructs — "GFM pipe table, cells left-aligned"]
+- math_basic: equations wrapped in single `$...$` instead of `$$...$$` as required by spec [ref: spec § Block constructs — `hp:equation/hp:script` → `$$<latex>$$`]
+
 ## Legacy fixtures
 
 Non-canonical `.hwpx` files left over from pre-Phase-0 development
