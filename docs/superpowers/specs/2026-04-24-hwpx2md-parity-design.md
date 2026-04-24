@@ -120,10 +120,18 @@ need them.
 
 ### List items
 
-A paragraph is emitted as a list item when `hp:p/hh:paraPr` references a
-bullet or numbering definition via `@headingType` / `@headingIdRef` /
-`@listIDRef` (exact attribute names to be locked in during Phase 1 from
-live fixture inspection).
+A paragraph is emitted as a list item when `hp:p` carries paragraph
+properties referencing a bullet or numbering definition. The default
+attribute set the spec starts with:
+
+- `hp:p/@paraPrIDRef` → `hh:paraPr` whose child `hh:heading/@type` is
+  `BULLET` or `NUMBER`, OR
+- `hp:p/@paraPrIDRef` → `hh:paraPr` with a non-zero `hh:numbering/@id`.
+
+These defaults will be validated against live fixtures during Phase 1 and
+corrected in-spec if HWPX actually uses a different attribute path; if
+correction is needed, Phase 0 goldens for `list_bullet.hwpx` and
+`list_numbered.hwpx` are regenerated as part of that correction commit.
 
 | HWPX paragraph kind       | Markdown prefix |
 | ------------------------- | --------------- |
@@ -138,7 +146,7 @@ as 2-space indentation per level.
 | HWPX source                                   | Markdown                                            |
 | --------------------------------------------- | --------------------------------------------------- |
 | `hp:p` (default)                              | run text + blank line between paragraphs            |
-| `hp:lineBreak` inside a run                   | two trailing spaces + `\n` (GFM soft break)         |
+| `hp:lineBreak` inside a run                   | two trailing spaces + `\n` (GFM soft break) outside tables; `<br>` inside GFM pipe-table cells |
 | `hp:tbl` with all spans == 1                  | GFM pipe table, cells left-aligned                  |
 | `hp:tbl` with any `colSpan` > 1 or `rowSpan` > 1 | HTML `<table>` fallback with `colspan`/`rowspan`  |
 | `hc:img` (modern)                             | `![](<assets>/<fixture>-<binItemID>.<ext>)` + image extracted |
@@ -184,8 +192,15 @@ either implementation silently handles them.
 
 ### Text escape rules
 
-Applied to the literal text content of every run before styling is wrapped
-around it. Both implementations MUST apply these rules in the same order.
+Applied to the literal text content of every run (the characters that
+came from HWPX `hp:t` text nodes) **before** any Markdown or HTML wrapper
+is applied around them. Escape rules apply ONLY to HWPX-sourced text
+content — they MUST NOT be applied to wrapper characters the emitter
+generates (`**`, `*`, `~~`, `<u>`, `<sup>`, `<table>`, `[^N]`, etc.).
+Stated differently: wrapping happens after escaping, and the wrapper
+characters themselves are never escaped.
+
+Both implementations MUST apply these rules in the order listed.
 
 | Character | Escaped form | When |
 | --------- | ------------ | ---- |
@@ -225,6 +240,13 @@ are NOT collapsed:
 Leading and trailing collapsible whitespace within a paragraph is stripped
 after collapse. Paragraph boundaries always emit as a single blank line
 (`\n\n`).
+
+**Tab vs. `hp:tab` asymmetry:** a U+0009 tab character appearing inside a
+text run (`hp:t`) is collapsible whitespace (it becomes a regular space
+when runs of whitespace collapse). An `hp:tab` *element* is a structural
+tab and emits as a literal U+0009 in the output. These are different
+sources with different semantics; both implementations must respect the
+distinction.
 
 ## Determinism requirements
 
