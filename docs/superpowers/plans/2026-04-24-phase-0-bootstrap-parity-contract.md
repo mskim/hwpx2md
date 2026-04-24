@@ -1058,8 +1058,9 @@ set -e
 git checkout "$start_branch"
 git branch -D _tmp_spec_only
 git checkout -b _tmp_golden_only
-# pick any existing golden to touch
-first_golden=$(ls test/golden/*.md | head -1)
+# pick any existing golden to touch — skip case B if none yet exist
+first_golden=$(ls test/golden/*.md 2>/dev/null | head -1)
+[ -n "$first_golden" ] || { echo "SKIP case B: no goldens committed yet"; git checkout "$start_branch"; git branch -D _tmp_golden_only; echo "SMOKE TEST PARTIAL (re-run after Task 6)"; exit 0; }
 echo "" >> "$first_golden"
 git add "$first_golden"
 git commit -m "tmp: golden only"
@@ -1098,25 +1099,32 @@ git commit -m "ci: enforce spec and golden files change together"
 
 - [ ] **Step 1: Record the baseline pass count BEFORE any Phase-0 work is committed**
 
-If not already captured, find a pre-Phase-0 commit SHA and run the
+Find the commit immediately before the first Phase-0 commit (the one
+titled `spec: add hwpx-markdown-spec v1.0.0 contract`) and run the
 tests against it to lock in a baseline:
 
 ```bash
-# Pick the commit just before the first Phase-0 commit
-baseline_sha=$(git log --reverse --format="%H" --all | \
-  grep -B1 "hwpx-markdown-spec v1.0.0" | head -1)
-if [ -n "$baseline_sha" ]; then
-  git stash
-  git checkout "$baseline_sha"
-  bundle exec rake test 2>&1 | tail -3 > /tmp/phase0-baseline.txt
-  git checkout -
-  git stash pop 2>/dev/null || true
+first_phase0_sha=$(git log --all --format="%H %s" | \
+  grep "hwpx-markdown-spec v1.0.0 contract" | awk '{print $1}' | tail -1)
+if [ -z "$first_phase0_sha" ]; then
+  echo "ERROR: cannot locate first Phase-0 commit — aborting baseline capture"
+  exit 1
 fi
+baseline_sha="${first_phase0_sha}^"
+
+git stash --include-untracked >/dev/null 2>&1 || true
+git checkout "$baseline_sha"
+bundle exec rake test 2>&1 | tail -3 > /tmp/phase0-baseline.txt
+git checkout -
+git stash pop 2>/dev/null || true
+
 cat /tmp/phase0-baseline.txt
+[ -s /tmp/phase0-baseline.txt ] || { echo "ERROR: empty baseline capture"; exit 1; }
 ```
 
 Extract the `N runs, M assertions, X failures, Y errors, Z skips` line.
-That's the baseline.
+That's the baseline. If the baseline file is empty, STOP — the
+regression gate at Step 3 would be vacuous.
 
 - [ ] **Step 2: Run `rake test` on the current (post-Phase-0) tree**
 
