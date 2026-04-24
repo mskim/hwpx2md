@@ -79,12 +79,22 @@ are not expressed through a referenced `hh:charPr` are ignored.
 **Nesting order** when multiple flags are set on the same run (outer → inner):
 
 ```
-<u>~~<sup>***text***</sup>~~</u>
+<u><sup>~~***text***~~</sup></u>
 ```
 
-Underline is always outermost because it uses HTML tags; strikethrough next
-because it's GFM-specific; super/subscript next (HTML); bold/italic innermost
-(closest to the text).
+All HTML tags are outermost, all Markdown delimiters innermost. This
+arrangement is deliberate: CommonMark's emphasis rules require `*` and `_`
+delimiters to be flanked by whitespace or punctuation, and adjacency to
+HTML tags (`<sup>***` or `***</sup>`) breaks emphasis parsing on several
+renderers (including GitHub's). Keeping Markdown inside HTML ensures every
+emphasis delimiter wraps plain text only.
+
+Specific outer-to-inner order:
+
+1. `<u>` underline (HTML, outermost)
+2. `<sup>` / `<sub>` (HTML; mutually exclusive)
+3. `~~` strikethrough (GFM)
+4. `***` bold + italic (Markdown, innermost, wrapping text)
 
 ### Paragraph-level styling
 
@@ -131,10 +141,10 @@ as 2-space indentation per level.
 | `hp:lineBreak` inside a run                   | two trailing spaces + `\n` (GFM soft break)         |
 | `hp:tbl` with all spans == 1                  | GFM pipe table, cells left-aligned                  |
 | `hp:tbl` with any `colSpan` > 1 or `rowSpan` > 1 | HTML `<table>` fallback with `colspan`/`rowspan`  |
-| `hc:img` (modern)                             | `![](<assets>/basename)` + image extracted          |
+| `hc:img` (modern)                             | `![](<assets>/<fixture>-<binItemID>.<ext>)` + image extracted |
 | `hp:img` with `binItemIDRef` (legacy)         | same as `hc:img`                                    |
 | `hp:equation/hp:script`                       | `$$<latex>$$` via `EqToLatex`; on failure, fenced fallback (below) |
-| footnote `hp:ctrl` with id N                  | reference emits `[^N]`, body emits `[^N]: ...` at end of document |
+| footnote `hp:ctrl` with id N                  | reference emits `[^N]`; bodies emit `[^N]: ...` at end of document in **document-position order of first reference** (not numeric id order) |
 | hyperlink run                                 | `[text](url)`                                       |
 | HWPX divider control                          | `---` on its own line                               |
 
@@ -148,12 +158,29 @@ as 2-space indentation per level.
 
 An implementation warning is logged but the conversion does not fail.
 
-### Attributes that are intentionally dropped
+### Attributes and elements that are intentionally dropped
 
-- Paragraph alignment (`hh:paraPr/@align`) — no portable markdown equivalent.
-- Character color, font size, font family — per project direction.
+Both implementations MUST drop the following silently (no warning, no
+output). Explicit enumeration prevents the failure mode where one side
+passes unknown content through as raw text while the other strips it.
+
+- Paragraph alignment (`hh:paraPr/@align`) — no portable Markdown equivalent.
+- Character color (`@textColor`, `@shadeColor`), font size (`@height`),
+  font family (`@fontRef`) — per project direction.
 - Indent and margins that aren't list-level structure.
 - Revision marks, comments, document metadata (author, title, etc.).
+- `hp:ctrl` variants other than footnotes: page breaks (`@ctrlId="pb"`),
+  column breaks, section breaks, bookmarks, index entries, auto-numbering
+  fields (`hp:fieldBegin` / `hp:fieldEnd`), cross-references.
+- `hp:ruby` ruby annotations — render the base text only, drop the ruby.
+- `hp:markpenBegin` / `hp:markpenEnd` highlighter markers — drop the
+  markers, keep the text.
+- Vertical-text run variants — render horizontally.
+- Headers, footers, page numbers.
+
+New HWPX constructs encountered during implementation that are not yet in
+the mapping or drop-list MUST be added to this list explicitly before
+either implementation silently handles them.
 
 ### Text escape rules
 
@@ -174,9 +201,62 @@ around it. Both implementations MUST apply these rules in the same order.
 | `~`       | `\~`         | always (strikethrough collision) |
 | `|`       | `\|`         | inside table cells only |
 
-Whitespace rule: runs of two or more internal spaces collapse to one; leading
-and trailing whitespace within a paragraph is stripped. Paragraph boundaries
-always emit as a blank line.
+### Whitespace handling
+
+The following codepoints are treated as *collapsible whitespace* — runs of
+two or more in sequence collapse to a single regular space (U+0020):
+
+| Codepoint | Name              |
+| --------- | ----------------- |
+| U+0020    | Regular space     |
+| U+0009    | Tab               |
+| U+00A0    | Non-breaking space (NBSP) |
+
+The following HWPX elements and codepoints are *preserved verbatim* and
+are NOT collapsed:
+
+| Source          | Emitted as                                         |
+| --------------- | -------------------------------------------------- |
+| `hp:tab`        | U+0009 tab character, literal                      |
+| `hp:fwSpace`    | U+3000 ideographic space, literal                  |
+| U+3000 in `hp:t` | U+3000, literal (common in Korean typography)     |
+| U+200B..U+200D  | Zero-width chars, literal                          |
+
+Leading and trailing collapsible whitespace within a paragraph is stripped
+after collapse. Paragraph boundaries always emit as a single blank line
+(`\n\n`).
+
+## Determinism requirements
+
+Byte-exact golden comparison only works if both implementations emit
+identical bytes for identical inputs. The following rules close the gaps
+where the two language runtimes could otherwise diverge.
+
+**File encoding:** UTF-8, no byte-order mark.
+
+**Line endings:** LF (`\n`) only. Golden files MUST NOT contain CR. CI
+enforces this via a pre-commit lint.
+
+**Trailing newline:** every golden `.md` ends with exactly one `\n`.
+
+**Footnote body ordering:** bodies appear at the end of the document in
+document-position order of their first reference, not by numeric id.
+
+**Image extraction:**
+
+- Filename scheme: `<fixture-basename>-<binItemID>.<original-extension>`
+  e.g. `kitchen_sink-3.png`. This avoids collisions when multiple HWPX
+  `BinData/` entries share a basename.
+- Images are extracted raw from the HWPX zip. Neither implementation
+  re-encodes (no Pillow, no sharp, no mini_magick, no ImageMagick). SHA-256
+  equality depends on this.
+- The `<fixture>.assets/` directory listing is compared by sorted file name
+  plus SHA-256 of each file.
+
+**Floating-point numbers** (e.g. in generated LaTeX): MUST use fixed
+formatting, never the language's default-precision float stringifier. Spec
+the exact format in `spec/hwpx-markdown-spec.md` when the first fixture
+needs it.
 
 ## Repository layout
 
@@ -207,6 +287,7 @@ test/data/
 ├── footnotes.hwpx
 ├── math_basic.hwpx
 ├── math_complex.hwpx         # exercises fenced-fallback path
+├── math_sqrt_indexed.hwpx    # locks in \sqrt[n]{x} base/index order
 ├── hyperlink.hwpx
 └── kitchen_sink.hwpx         # everything together
 ```
@@ -238,13 +319,24 @@ hwpx2md-extension/
     branch = main
 ```
 
-After `git submodule init`, the post-init hook applies sparse checkout:
+Sparse checkout is applied explicitly — git hooks do not run under
+`actions/checkout@v4` or `git clone --recurse-submodules`, so the sparse
+config MUST be invoked from both `scripts/update-spec.sh` and any CI job
+that checks out the submodule. `scripts/update-spec.sh`:
 
-```
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+git submodule update --init --remote vendor/hwpx2md-spec
+git -C vendor/hwpx2md-spec sparse-checkout init --cone
 git -C vendor/hwpx2md-spec sparse-checkout set spec test/data test/golden
 ```
 
-This excludes the Ruby source tree from the extension repo's checkout.
+CI workflow (`.github/workflows/test.yml`) MUST run the same
+`sparse-checkout set` step immediately after its `actions/checkout` with
+`submodules: true`, or the full Ruby source tree gets pulled into
+`vendor/hwpx2md-spec/` and PR diffs become noisy.
 
 ### Update workflow
 
@@ -319,10 +411,16 @@ features).
   rules above.
 - Create or rename fixtures to the canonical set listed under "Fixture
   corpus."
-- Generate initial goldens from current Ruby output, then hand-correct each
-  one to match the spec.
-- Commit when `rake test` is green.
+- Author goldens for ONLY the constructs the current Ruby gem already
+  supports (paragraphs, raw text, basic tables, hyperlinks, math via
+  `EqToLatex`, images). These goldens make `rake test` pass *today*.
+- Author goldens for the new constructs (inline styling, TOC headings,
+  lists, footnotes, dual image tags, strikethrough/super/subscript, HTML
+  `<table>` fallback) as expected outputs per the spec — but mark their
+  tests as `skip` with a reference to Phase 1. This avoids the chicken-
+  and-egg where goldens exist that no implementation yet matches.
 - No changes to the extension yet.
+- **Gate:** `rake test` green with skipped tests for Phase 1 constructs.
 
 ### Phase 1 — Ruby implementation catches up to spec
 
@@ -343,7 +441,12 @@ features).
 - Add HTML `<table>` fallback for tables with any span > 1.
 - Wire `$$...$$` emission through existing `EqToLatex`; add fenced fallback
   on conversion failure.
+- Fix the known `apply_sqrt` base/index-swap bug in
+  `lib/eq_to_latex/converter.rb:117` (LaTeX convention is
+  `\sqrt[n]{x}` = n-th root of x; current code emits them reversed).
+  Add `math_sqrt_indexed.hwpx` fixture to lock this in.
 - Add the text escape rules to run emission.
+- Un-skip Phase 0's deferred tests.
 - **Gate:** every Ruby golden test passes byte-exact.
 
 ### Phase 2 — Wire the submodule into the extension
@@ -387,29 +490,59 @@ features).
 
 **Decision: port Ruby `lib/eq_to_latex/` to TypeScript in Phase 3.**
 
-The existing converter is mostly keyword-map tables (`syntax.rb`) and
-regex passes (`processor.rb`, `converter.rb`), which translate directly to
-TypeScript. Alternatives considered and rejected:
+### Known port risks (must be accounted for in Phase 3 implementation)
+
+The Ruby converter is NOT a pure keyword-table translation. Specific Ruby
+regex features it uses that JavaScript's built-in `RegExp` does not
+support:
+
+1. **Recursive named groups** (`\g<name>`) — used in `TERM_REGEX` and
+   `LEFT_TERM_REGEX` in `lib/eq_to_latex/converter.rb:12-13` to match
+   balanced braces. JavaScript has no equivalent; `xregexp` and `node-re2`
+   also lack it.
+2. **`\K` match-reset** — used in the same regexes. JS doesn't support it.
+3. **Line-start `^` semantics** — Ruby's `String#gsub` treats `^` as line-
+   start by default (multiline-on). JS `String#replace` treats `^` as
+   string-start unless the `m` flag is set. Line-start regex passes (e.g.
+   `processor.rb:48`) must compile with the `m` flag in TS.
+4. **Fixpoint replacement** — `replace_until_stable` loops until no more
+   matches. Minor regex-engine differences between Ruby Onigmo and JS
+   RegExp can cause the fixpoint to converge at different strings; this
+   must be covered by a fixture (`math_complex.hwpx`).
+
+### TS port implementation strategy
+
+- **`syntax.rb` keyword tables** — port directly to TS maps/objects.
+- **Unary, fraction, sqrt, and block-command passes that depend on
+  recursive regex** — rewrite as a hand-rolled brace-balancing tokenizer.
+  This is real parser code, not a regex port. Budget for it in Phase 3.
+- **Line-anchored replacements** — compile JS regex with `m` flag.
+- **Validation** — the `math_basic.hwpx`, `math_complex.hwpx`, and
+  `math_sqrt_indexed.hwpx` fixtures gate byte-exact parity.
+
+### Alternatives considered and rejected
 
 - **Shell out to Ruby from the extension** — Zero duplication but forces
   end users to have Ruby installed for math fidelity. Rejected.
-- **Compile to WASM** — Best runtime UX, heaviest upfront cost, introduces
-  a build-toolchain dependency the extension doesn't otherwise need.
-  Rejected for v1.0; reconsider if TS port proves unmaintainable.
+- **Compile Ruby `EqToLatex` to WASM** — Best runtime UX, heaviest upfront
+  cost, introduces a build-toolchain dependency the extension doesn't
+  otherwise need. Rejected for v1.0; reconsider if the TS port proves
+  unmaintainable.
 - **Defer math entirely** — TS keeps fenced `hwp-equation` forever.
   Rejected because it violates the "never add a feature to only one side"
   rule.
-
-The TS port is one-time work; the regex tables don't change often enough
-to make ongoing maintenance a burden.
+- **Use a PCRE-compatible JS engine** (e.g. `@syntropiq/libpcre-ts`) to
+  reuse Ruby's regex verbatim — considered, but adds a large native
+  dependency to the VSCode extension bundle. Rejected in favor of a
+  hand-rolled brace-balancer for the handful of recursive passes.
 
 ## Open items
 
 - The exact HWPX attributes that mark a paragraph as a list item (bullet
   vs. numbered, nesting depth) need to be locked in during Phase 1 by
   inspecting live fixtures, then frozen into the spec.
-- Canonical handling of empty table cells, trailing whitespace, and
-  Windows vs. Unix line endings in golden files will be decided when the
-  first goldens are generated and committed.
-- Whether golden files should be UTF-8 with BOM or without. (Default:
-  without.)
+- Canonical handling of empty table cells (currently JS emits `&nbsp;`
+  placeholder; decide Ruby matches or both drop to empty).
+- Whether the `개요 1`..`개요 10` Outline styles should be added as a v1.1
+  mapping alongside the 차례 table. Depends on whether real-world source
+  documents rely on 개요 for heading structure.
