@@ -1,5 +1,6 @@
 # Golden files MUST be LF-only, regardless of contributor platform.
 spec/hwpx-markdown-spec.md  text eol=lf
+test/golden/*.md            text eol=lf
 test/golden/**/*.md         text eol=lf
 # HWPX fixtures are zip archives — treat as binary.
 test/data/*.hwpx            binary
