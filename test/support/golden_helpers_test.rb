@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 require "fileutils"
 require "digest"
@@ -26,5 +28,10 @@ class GoldenHelpersTest < Minitest::Test
 
   def test_asset_manifest_missing_dir_returns_empty
     assert_equal({}, GoldenHelpers.asset_manifest(File.join(@tmp, "nope")))
+  end
+
+  def test_tmp_assets_dir_rejects_path_traversal
+    assert_raises(ArgumentError) { GoldenHelpers.tmp_assets_dir("../etc") }
+    assert_raises(ArgumentError) { GoldenHelpers.tmp_assets_dir("foo/bar") }
   end
 end
