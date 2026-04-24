@@ -54,8 +54,8 @@ describe "hwpx2md CLI" do
     end
 
     it "shows error for file path" do
-      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "sample1.hwpx"))
-      output, status = run_cli(File.join(@data_folder, "sample1.hwpx"))
+      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "legacy/sample1.hwpx"))
+      output, status = run_cli(File.join(@data_folder, "legacy/sample1.hwpx"))
       refute status.success?
       assert_includes output, "not a valid directory"
     end
@@ -63,7 +63,7 @@ describe "hwpx2md CLI" do
 
   describe "--dry-run" do
     before do
-      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "sample1.hwpx"))
+      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "legacy/sample1.hwpx"))
     end
 
     it "shows what would be converted" do
@@ -84,7 +84,7 @@ describe "hwpx2md CLI" do
 
   describe "conversion" do
     before do
-      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "sample1.hwpx"))
+      skip "sample1.hwpx not found" unless File.exist?(File.join(@data_folder, "legacy/sample1.hwpx"))
     end
 
     it "converts hwpx files to markdown" do

@@ -6,7 +6,7 @@ describe Hwpx2md::Document do
   describe "with sample1.hwpx" do
     before do
       data_folder = File.dirname(File.dirname(File.expand_path(__FILE__))) + "/data"
-      hwpx_path = data_folder + "/sample1.hwpx"
+      hwpx_path = data_folder + "/legacy/sample1.hwpx"
       skip "sample1.hwpx not found" unless File.exist?(hwpx_path)
       @doc = Hwpx2md::Document.open(hwpx_path)
     end

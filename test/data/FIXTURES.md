@@ -98,3 +98,13 @@ The following fixtures need to be authored in Hangul Word. For each:
 - [ ] math_sqrt_indexed.hwpx — a 3rd root of x via Hangul equation editor.
 - [ ] hyperlink.hwpx — one external hyperlink.
 - [ ] kitchen_sink.hwpx — one example of each of the above in a single document.
+
+## Legacy fixtures
+
+Non-canonical `.hwpx` files left over from pre-Phase-0 development
+live at `test/data/legacy/`. They are NOT part of the canonical
+parity corpus and are excluded from the golden-parity harness's glob.
+Existing tests that still reference them (e.g. cli, document, container,
+eq_to_latex test suites) continue to work from the legacy subdirectory.
+Do not add new tests that depend on legacy fixtures — author a
+canonical fixture instead.

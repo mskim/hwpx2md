@@ -42,7 +42,7 @@ describe "Hwpx2md::Document error handling" do
   describe "save_as_markdown" do
     before do
       @data_folder = File.dirname(File.dirname(File.expand_path(__FILE__))) + "/data"
-      @hwpx_path = @data_folder + "/sample1.hwpx"
+      @hwpx_path = @data_folder + "/legacy/sample1.hwpx"
       skip "sample1.hwpx not found" unless File.exist?(@hwpx_path)
     end
 
@@ -87,7 +87,7 @@ describe "Hwpx2md::Document error handling" do
   describe "save_as_html" do
     before do
       @data_folder = File.dirname(File.dirname(File.expand_path(__FILE__))) + "/data"
-      @hwpx_path = @data_folder + "/sample1.hwpx"
+      @hwpx_path = @data_folder + "/legacy/sample1.hwpx"
       skip "sample1.hwpx not found" unless File.exist?(@hwpx_path)
     end
 
@@ -148,7 +148,7 @@ describe "Hwpx2md::Document error handling" do
   describe "to_html" do
     before do
       @data_folder = File.dirname(File.dirname(File.expand_path(__FILE__))) + "/data"
-      @hwpx_path = @data_folder + "/sample1.hwpx"
+      @hwpx_path = @data_folder + "/legacy/sample1.hwpx"
       skip "sample1.hwpx not found" unless File.exist?(@hwpx_path)
       @doc = Hwpx2md::Document.new(@hwpx_path)
     end
