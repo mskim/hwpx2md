@@ -63,10 +63,20 @@
 
 ## Important implementation notes for the worker
 
+- **Verify the `Document.open` API before Task 5.** The harness uses
+  `Hwpx2md::Document.open(path)` — confirm it exists by running
+  `grep -n 'def self.open' lib/hwpx2md/document.rb` first. If the actual
+  API is different (e.g. `Hwpx2md::Document.new(path)`), update every
+  Ruby snippet in Tasks 5, 6, 7 before executing.
 - **Fixture authoring:** each `.hwpx` fixture is a real HWP file. You cannot synthesize them programmatically without a HWP writer. The human operator will author them by hand in Hangul Word using the style names exactly as specified (`차례 제목`, `차례 1`, etc.). When a task says "author fixture," the agent should produce a checklist of what the fixture must contain and hand off to the human; the task is considered complete when the human commits the `.hwpx` file and the agent verifies the expected HWPX structure with a quick `unzip -p <fixture> Contents/section0.xml | grep …` probe.
 - **Golden authoring:** goldens are hand-written to match the spec's expected output, NOT generated from current gem output (except for fixtures that exercise only already-supported constructs). This is the authoritative "what should happen" record.
 - **Skipped tests:** Phase 0 ships with tests for new constructs in `skip` state. Each skip call includes a string literal `"phase-1:<construct>"` so Phase 1 can `grep skip` and un-skip by search.
-- **Line endings:** all text files committed with LF. Configure `.gitattributes` with `*.md text eol=lf` if macOS default differs.
+- **Line endings:** all text files committed with LF. `.gitattributes`
+  (authored in Task 3) locks this across platforms.
+- **Fixture PII/licensing:** `test/data/*.hwpx` files are checked into
+  the public repo. Keep fixture content synthetic — no real personal
+  data, no third-party copyrighted text. Note this expectation in
+  `FIXTURES.md` (Task 4).
 
 ---
 
@@ -251,10 +261,11 @@ git commit -m "test: add golden_helpers with asset_manifest sha256 diffing"
 
 ---
 
-### Task 3: Add `.gitignore` entry for scratch assets
+### Task 3: Add `.gitignore` entry and `.gitattributes`
 
 **Files:**
 - Modify: `.gitignore`
+- Create or modify: `.gitattributes`
 
 - [ ] **Step 1: Append to `.gitignore`**
 
@@ -266,11 +277,27 @@ tmp/
 
 If the file doesn't already ignore `tmp/`, append it.
 
-- [ ] **Step 2: Commit**
+- [ ] **Step 2: Create or update `.gitattributes`**
+
+Ensure `.gitattributes` at the repo root contains:
+
+```
+# Golden files MUST be LF-only, regardless of contributor platform.
+spec/hwpx-markdown-spec.md  text eol=lf
+test/golden/**/*.md         text eol=lf
+# HWPX fixtures are zip archives — treat as binary.
+test/data/*.hwpx            binary
+```
+
+Rationale: a contributor editing a golden on Windows would otherwise
+introduce CRLF silently through git's core.autocrlf behavior, breaking
+byte-exact golden comparison on CI.
+
+- [ ] **Step 3: Commit**
 
 ```bash
-git add .gitignore
-git commit -m "chore: ignore tmp/ for golden regeneration scratch"
+git add .gitignore .gitattributes
+git commit -m "chore: ignore tmp/ and lock LF line endings for goldens"
 ```
 
 ---
@@ -361,11 +388,59 @@ git add test/data/FIXTURES.md test/data/
 git commit -m "test: rename existing fixtures to canonical corpus names"
 ```
 
-- [ ] **Step 5: Flag TODO fixtures to the human operator**
+- [ ] **Step 5: Produce an authoring hand-off for the human operator**
 
-After this task, surface to the human a list of fixtures marked `TODO` in `FIXTURES.md`. The human authors them in HWP, commits, and signals when each is done. Subsequent tasks assume the fixtures exist.
+After renaming, emit a concrete handoff to the human. Agents cannot
+author `.hwpx` files because doing so requires running HWP/Hangul
+Word. Write the handoff as a markdown block printed to stdout AND
+appended to `test/data/FIXTURES.md` under a new `## Authoring
+queue` section:
 
-**Gate for Task 4:** `FIXTURES.md` exists, all existing `.hwpx` files are renamed to canonical names, and the human has been told what to author.
+```markdown
+## Authoring queue (for human operator)
+
+The following fixtures need to be authored in Hangul Word. For each:
+1. Open Hangul Word.
+2. Apply the specified styles.
+3. Save As… `.hwpx` format to `test/data/<name>.hwpx`.
+4. Run `unzip -p test/data/<name>.hwpx Contents/section0.xml | head -c 2000`
+   and paste into the completion note.
+5. Commit and tick the box.
+
+- [ ] styles_basic.hwpx — three paragraphs: bold, italic, underline,
+      strikethrough (one each, alone).
+- [ ] styles_nested.hwpx — paragraphs combining bold+italic,
+      underline+bold, superscript, subscript.
+- [ ] headings_toc.hwpx — one "차례 제목", two "차례 1", two "차례 2",
+      one "차례 3".
+- [ ] list_bullet.hwpx — flat bullet list + one nested level.
+- [ ] list_numbered.hwpx — flat numbered list + one nested level.
+- [ ] table_spans.hwpx — table with one colSpan=2 and one rowSpan=2.
+- [ ] image_hc.hwpx — paragraph with an embedded image (modern
+      hc:img form, the default on current HWP versions).
+- [ ] image_hp_legacy.hwpx — same, using the legacy hp:img form (may
+      require saving from an older HWP or editing the XML manually).
+- [ ] footnotes.hwpx — two footnote references where id=7 is
+      referenced before id=3 (or any non-numeric order).
+- [ ] math_complex.hwpx — equation deliberately using syntax the
+      Ruby EqToLatex converter cannot translate (forces fenced
+      fallback path).
+- [ ] math_sqrt_indexed.hwpx — a 3rd root of x written via Hangul
+      equation editor.
+- [ ] hyperlink.hwpx — one external hyperlink.
+- [ ] kitchen_sink.hwpx — a single document containing one example
+      of each of the above.
+```
+
+After printing, the agent stops and surfaces this list to the human.
+Subsequent tasks are resilient to missing fixtures (each guards with
+`test -f test/data/<name>.hwpx`), so the agent CAN proceed with
+Tasks 5, 8, and 9, but Tasks 6, 7, and 10 will only pass fully once
+the human has authored the required fixtures.
+
+**Gate for Task 4:** `FIXTURES.md` exists with the authoring queue,
+any existing `.hwpx` files renamed to canonical names, handoff
+delivered to the human.
 
 ---
 
@@ -398,6 +473,7 @@ class GoldenParityTest < Minitest::Test
     "list_bullet"       => "phase-1:list-detection",
     "list_numbered"     => "phase-1:list-detection",
     "table_spans"       => "phase-1:html-table-fallback",
+    "image_hc"          => "phase-1:asset-extraction-signature",
     "image_hp_legacy"   => "phase-1:legacy-hp-img",
     "footnotes"         => "phase-1:gfm-footnotes",
     "math_complex"      => "phase-1:math-fallback",
@@ -468,72 +544,127 @@ git commit -m "test: add golden-parity harness with phase-1 tests skipped"
 
 ### Task 6: Author goldens for Phase-0 (already-supported) fixtures
 
-For each fixture NOT in `PHASE_1_SKIPS`, author a golden file that matches current gem output (hand-inspected against the spec). Fixtures in this set: `table_simple`, `image_hc`, `math_basic`, `hyperlink`.
+Phase-0 fixtures are fixtures that (a) the current Ruby gem can already
+convert without code changes and (b) do NOT require asset extraction
+(which has no Phase-0 API surface). Concrete set: `table_simple`,
+`math_basic`, `hyperlink`. `image_hc` is deferred to Phase 1 because
+asset-manifest comparison requires an `assets_dir:` argument to
+`to_markdown` that Phase 1 adds.
+
+This task is one commit per fixture so progress is granular.
 
 **Files (per fixture):**
 - Create: `test/golden/<name>.md`
-- Optional create: `test/golden/<name>.assets/*.png`
 
-- [ ] **Step 1: Dump current output for each Phase-0 fixture**
-
-```bash
-for name in table_simple image_hc math_basic hyperlink; do
-  ruby -Ilib -rhwpx2md -e "puts Hwpx2md::Document.open('test/data/${name}.hwpx').to_markdown" \
-    > /tmp/${name}-raw.md
-done
-```
-
-- [ ] **Step 2: For each fixture, hand-audit the output against the spec**
-
-Open `/tmp/<name>-raw.md` alongside `spec/hwpx-markdown-spec.md`. Verify:
-
-1. LF line endings (`file /tmp/<name>-raw.md` should not say "CRLF").
-2. UTF-8 without BOM (`file /tmp/<name>-raw.md | grep -v BOM`).
-3. Trailing newline exactly once.
-4. The content matches the spec's mapping for the constructs in the fixture.
-
-If the current output is already spec-correct, copy `/tmp/<name>-raw.md` to `test/golden/<name>.md`. If it deviates, correct it to match the spec and document the deviation in `test/data/FIXTURES.md` (that deviation becomes a bug to fix in Phase 1).
-
-- [ ] **Step 3: Verify final golden files**
+- [ ] **Step 1: Author `test/golden/table_simple.md`**
 
 ```bash
-for f in test/golden/*.md; do
-  file "$f" | grep -q "UTF-8" || { echo "BAD encoding: $f"; exit 1; }
-  tail -c1 "$f" | od -An -c | grep -q "\\\\n" || { echo "NO trailing LF: $f"; exit 1; }
-done
+test -f test/data/table_simple.hwpx || { echo "fixture missing — skip this step until human authors it"; exit 0; }
+ruby -Ilib -rhwpx2md -e "puts Hwpx2md::Document.open('test/data/table_simple.hwpx').to_markdown" \
+  > /tmp/table_simple-raw.md
 ```
 
-Expected: no failures.
+Open `/tmp/table_simple-raw.md` alongside `spec/hwpx-markdown-spec.md`.
+Verify against the spec's table section. If spec-correct, move to
+`test/golden/table_simple.md`:
 
-- [ ] **Step 4: Run the parity harness**
+```bash
+mv /tmp/table_simple-raw.md test/golden/table_simple.md
+```
+
+If the current gem output deviates from the spec, hand-correct the
+file in place and record the deviation in `test/data/FIXTURES.md`
+under a new `## Phase-0 deviations` section — these become Phase 1
+bugs to fix.
+
+Verify the golden:
+
+```bash
+grep -l $'\r' test/golden/table_simple.md && { echo "BAD: CR in golden"; exit 1; } || true
+head -c3 test/golden/table_simple.md | od -An -c | grep -q '357 273 277' && { echo "BAD: BOM"; exit 1; } || true
+[ "$(tail -c1 test/golden/table_simple.md | od -An -c | tr -d ' ')" = "\\n" ] || { echo "BAD: no trailing LF"; exit 1; }
+```
+
+Run the harness:
+
+```bash
+bundle exec rake test TEST=test/test_golden_parity.rb TESTOPTS="--name=/table_simple/"
+```
+
+Expected: PASS.
+
+Commit:
+
+```bash
+git add test/golden/table_simple.md test/data/FIXTURES.md
+git commit -m "test: add golden for table_simple (phase-0)"
+```
+
+- [ ] **Step 2: Author `test/golden/math_basic.md`**
+
+Repeat Step 1's procedure for `math_basic`:
+
+```bash
+test -f test/data/math_basic.hwpx || { echo "fixture missing"; exit 0; }
+ruby -Ilib -rhwpx2md -e "puts Hwpx2md::Document.open('test/data/math_basic.hwpx').to_markdown" > /tmp/math_basic-raw.md
+# hand-audit against spec, then:
+mv /tmp/math_basic-raw.md test/golden/math_basic.md
+grep -l $'\r' test/golden/math_basic.md && { echo "BAD: CR"; exit 1; } || true
+bundle exec rake test TEST=test/test_golden_parity.rb TESTOPTS="--name=/math_basic/"
+git add test/golden/math_basic.md && git commit -m "test: add golden for math_basic (phase-0)"
+```
+
+- [ ] **Step 3: Author `test/golden/hyperlink.md`**
+
+Same procedure for `hyperlink`:
+
+```bash
+test -f test/data/hyperlink.hwpx || { echo "fixture missing"; exit 0; }
+ruby -Ilib -rhwpx2md -e "puts Hwpx2md::Document.open('test/data/hyperlink.hwpx').to_markdown" > /tmp/hyperlink-raw.md
+mv /tmp/hyperlink-raw.md test/golden/hyperlink.md
+grep -l $'\r' test/golden/hyperlink.md && { echo "BAD: CR"; exit 1; } || true
+bundle exec rake test TEST=test/test_golden_parity.rb TESTOPTS="--name=/hyperlink/"
+git add test/golden/hyperlink.md && git commit -m "test: add golden for hyperlink (phase-0)"
+```
+
+- [ ] **Step 4: Run the full parity harness**
 
 ```bash
 bundle exec rake test TEST=test/test_golden_parity.rb
 ```
 
-Expected: all Phase-0 fixtures PASS. Phase-1 fixtures skip.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add test/golden/
-git commit -m "test: add phase-0 goldens for currently-supported constructs"
-```
+Expected: phase-0 fixtures PASS, phase-1 fixtures SKIP with `phase-1:*`
+reasons, any missing fixture SKIPS with `fixture not yet authored`.
+Zero failures.
 
 ---
 
 ### Task 7: Author Phase-1 goldens (expected output per spec)
 
-For each fixture in `PHASE_1_SKIPS`, author a golden that describes what the spec SAYS the output should be — even though the current gem can't produce it yet.
+For each fixture in `PHASE_1_SKIPS`, author a golden that describes what
+the spec SAYS the output should be — even though the current gem can't
+produce it yet. One commit per fixture to keep the diff auditable.
 
-**Files (per fixture):**
-- Create: `test/golden/<name>.md`
+**Procedure (applied to every sub-step below):**
 
-- [ ] **Step 1: For each phase-1 fixture, construct the expected Markdown by hand**
+1. Verify the fixture exists. If it doesn't, skip the sub-step with a
+   note "awaiting human authoring" — do not author a golden for a
+   fixture that doesn't yet have a `.hwpx` source, because you can't
+   verify its structure matches what the golden claims.
+2. Author `test/golden/<name>.md` by hand, following
+   `spec/hwpx-markdown-spec.md` (mapping table, escape rules, whitespace
+   rules, nesting order).
+3. Verify no CR, no BOM, trailing LF (same checks as Task 6).
+4. Run `bundle exec rake test TEST=test/test_golden_parity.rb`. The new
+   golden's test should SKIP (gated on `PHASE_1_SKIPS`), not fail.
+5. Commit with message `test: add phase-1 golden for <name>`.
 
-This is where the spec is exercised. Follow the mapping table and escape rules in `spec/hwpx-markdown-spec.md`.
+- [ ] **Step 1: Author `styles_basic.md`**
 
-Example for `styles_basic.md`:
+Constructs: bold, italic, underline, strikethrough in separate paragraphs
+and combined in one paragraph.
+
+Reference shape (adjust to match actual fixture contents):
 
 ```markdown
 Plain paragraph.
@@ -549,7 +680,28 @@ Plain paragraph.
 Paragraph with **bold**, *italic*, <u>underlined</u>, and ~~strike~~ words.
 ```
 
-Example for `headings_toc.md`:
+- [ ] **Step 2: Author `styles_nested.md`**
+
+Constructs: bold+italic same run, underline+bold, super/subscript. Apply
+the nesting order from the spec: HTML outermost, Markdown innermost.
+
+Reference:
+
+```markdown
+***Bold and italic together.***
+
+<u>**Underlined and bold.**</u>
+
+Water H<sub>2</sub>O and squared x<sup>2</sup>.
+
+Everything: <u><sup>~~***maximum styling***~~</sup></u>.
+```
+
+- [ ] **Step 3: Author `headings_toc.md`**
+
+Constructs: one `차례 제목`, two `차례 1`, two `차례 2`, one `차례 3`.
+
+Reference:
 
 ```markdown
 # Document Title
@@ -573,30 +725,157 @@ More content.
 Deepest content.
 ```
 
-For each fixture, produce the file under `test/golden/<name>.md`.
+- [ ] **Step 4: Author `list_bullet.md`**
 
-- [ ] **Step 2: Lint the golden files**
+Reference:
 
-```bash
-for f in test/golden/*.md; do
-  file "$f" | grep -q "UTF-8" || { echo "BAD: $f"; exit 1; }
-done
+```markdown
+- First item
+- Second item
+  - Nested child
+  - Another nested child
+- Third item
 ```
 
-- [ ] **Step 3: Run the parity harness**
+- [ ] **Step 5: Author `list_numbered.md`**
+
+Reference:
+
+```markdown
+1. First
+2. Second
+  1. Nested first
+  2. Nested second
+3. Third
+```
+
+- [ ] **Step 6: Author `table_spans.md`**
+
+Constructs: HTML `<table>` fallback because GFM pipe syntax can't express
+colSpan/rowSpan.
+
+Reference (exact content depends on fixture):
+
+```markdown
+<table>
+  <tr><td colspan="2">Header spanning two columns</td><td>Third</td></tr>
+  <tr><td>A</td><td rowspan="2">Spans two rows</td><td>B</td></tr>
+  <tr><td>C</td><td>D</td></tr>
+</table>
+```
+
+- [ ] **Step 7: Author `image_hc.md` AND its assets directory**
+
+Constructs: modern `<hc:img>`, image asset extraction with
+`<fixture>-<binItemID>.<ext>` naming.
+
+1. Inspect the fixture:
+   ```bash
+   unzip -l test/data/image_hc.hwpx | grep BinData
+   ```
+   Note the binItemID numbers and original extensions.
+
+2. Author `test/golden/image_hc.md` with reference-style image links:
+
+   ```markdown
+   A paragraph with an image.
+
+   ![](image_hc.assets/image_hc-1.png)
+
+   Trailing paragraph.
+   ```
+
+3. Create `test/golden/image_hc.assets/` and copy the expected image
+   bytes from the HWPX zip:
+
+   ```bash
+   mkdir -p test/golden/image_hc.assets
+   unzip -p test/data/image_hc.hwpx BinData/<original-name>.png \
+     > test/golden/image_hc.assets/image_hc-1.png
+   ```
+
+   The filename `image_hc-1.png` matches the spec's scheme
+   `<fixture>-<binItemID>.<ext>`. Adjust to match the actual binItemID.
+
+4. Commit both the `.md` and the `.assets/` directory together.
+
+- [ ] **Step 8: Author `image_hp_legacy.md` AND its assets directory**
+
+Same procedure as Step 7 but with the legacy `<hp:img binItemIDRef>`
+fixture. Output shape is identical.
+
+- [ ] **Step 9: Author `footnotes.md`**
+
+Constructs: two footnote refs; bodies appear at end of document in
+first-reference-position order, NOT numeric id order.
+
+Reference (for a fixture where footnote id=7 is referenced before id=3):
+
+```markdown
+First paragraph with a footnote[^7].
+
+Second paragraph with another footnote[^3] here.
+
+[^7]: Body of the first-referenced footnote.
+[^3]: Body of the second-referenced footnote.
+```
+
+- [ ] **Step 10: Author `math_complex.md`**
+
+Constructs: math that triggers `EqToLatex` failure → fenced fallback.
+
+Reference:
+
+````markdown
+Before the equation.
+
+```hwp-equation
+<raw hp:script source here>
+```
+
+After the equation.
+````
+
+The raw source MUST be copied verbatim from the fixture's `hp:script`
+contents. Extract it with:
+
+```bash
+unzip -p test/data/math_complex.hwpx Contents/section0.xml | \
+  ruby -rnokogiri -e 'puts Nokogiri::XML($stdin).xpath("//hp:script", "hp" => "http://www.hancom.co.kr/hwpml/2011/paragraph").map(&:content)'
+```
+
+- [ ] **Step 11: Author `math_sqrt_indexed.md`**
+
+Constructs: `\sqrt[n]{x}` base/index ordering. This golden locks in the
+CORRECT LaTeX — index in brackets, base in braces.
+
+Reference (for fixture containing 3rd root of x):
+
+```markdown
+The cube root of x: $$\sqrt[3]{x}$$.
+```
+
+Because the current Ruby `EqToLatex#apply_sqrt` has the base/index
+swapped, running the Phase-0 gem against this fixture would produce
+`\sqrt[x]{3}`, which does NOT match this golden. That's expected — the
+test is in `PHASE_1_SKIPS` precisely because Phase 1 fixes the bug. The
+golden captures what the output SHOULD be.
+
+- [ ] **Step 12: Author `kitchen_sink.md`**
+
+Constructs: all of the above combined into one document. This golden is
+authored last because it stitches the content patterns from Steps 1–11.
+Keep it small enough to hand-audit — one of each construct is enough.
+
+- [ ] **Step 13: Run the full parity harness**
 
 ```bash
 bundle exec rake test TEST=test/test_golden_parity.rb
 ```
 
-Expected: Phase-0 fixtures still pass; Phase-1 fixtures still skip (goldens now exist but the test is gated on the skip entry, which Phase 1 will remove).
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add test/golden/
-git commit -m "test: add phase-1 goldens describing spec-required output"
-```
+Expected: Phase-0 fixtures PASS, all Phase-1 fixtures SKIP with
+`phase-1:*` reasons. Zero failures. No golden lint complaints (Task 8
+will add the formal lint).
 
 ---
 
@@ -747,16 +1026,63 @@ fi
 echo "OK: spec/golden coupling check passed."
 ```
 
-- [ ] **Step 2: Make it executable and smoke-test**
+- [ ] **Step 2: Make it executable**
 
 ```bash
 chmod +x scripts/check_spec_and_golden_coupled.sh
-./scripts/check_spec_and_golden_coupled.sh HEAD~1 HEAD
 ```
 
-Expected: prints `OK: spec/golden coupling check passed.`
+- [ ] **Step 3: Smoke-test all three branches of the script**
 
-- [ ] **Step 3: Commit**
+The script has three cases: both touched (OK), only spec touched (FAIL),
+only golden touched (WARN). Exercise each in a throwaway branch so the
+checks are actually proven, not just vacuously passed.
+
+```bash
+set -e
+start_branch=$(git rev-parse --abbrev-ref HEAD)
+start_sha=$(git rev-parse HEAD)
+
+# Case A: only spec touched → must exit 1
+git checkout -b _tmp_spec_only
+echo "# test edit" >> spec/hwpx-markdown-spec.md
+git add spec/hwpx-markdown-spec.md
+git commit -m "tmp: spec only"
+set +e
+./scripts/check_spec_and_golden_coupled.sh "$start_sha" HEAD
+rc=$?
+set -e
+[ $rc -eq 1 ] || { echo "BUG: spec-only case should fail, got exit $rc"; exit 1; }
+
+# Case B: only golden touched → must exit 0 (warn, not fail)
+git checkout "$start_branch"
+git branch -D _tmp_spec_only
+git checkout -b _tmp_golden_only
+# pick any existing golden to touch
+first_golden=$(ls test/golden/*.md | head -1)
+echo "" >> "$first_golden"
+git add "$first_golden"
+git commit -m "tmp: golden only"
+./scripts/check_spec_and_golden_coupled.sh "$start_sha" HEAD || \
+  { echo "BUG: golden-only case should warn-but-pass"; exit 1; }
+
+# Case C: both touched → must exit 0
+echo "# test edit" >> spec/hwpx-markdown-spec.md
+git add spec/hwpx-markdown-spec.md
+git commit -m "tmp: both"
+./scripts/check_spec_and_golden_coupled.sh "$start_sha" HEAD || \
+  { echo "BUG: both-touched case should pass"; exit 1; }
+
+# Cleanup
+git checkout "$start_branch"
+git branch -D _tmp_golden_only
+echo "SMOKE TEST PASSED"
+```
+
+Expected: final output `SMOKE TEST PASSED`. If any case fails, FIX THE
+SCRIPT (not the test) — the three branches are the contract.
+
+- [ ] **Step 4: Commit**
 
 ```bash
 git add scripts/check_spec_and_golden_coupled.sh
@@ -770,30 +1096,72 @@ git commit -m "ci: enforce spec and golden files change together"
 **Files:**
 - None.
 
-- [ ] **Step 1: Run `rake test`**
+- [ ] **Step 1: Record the baseline pass count BEFORE any Phase-0 work is committed**
+
+If not already captured, find a pre-Phase-0 commit SHA and run the
+tests against it to lock in a baseline:
 
 ```bash
-bundle exec rake test
+# Pick the commit just before the first Phase-0 commit
+baseline_sha=$(git log --reverse --format="%H" --all | \
+  grep -B1 "hwpx-markdown-spec v1.0.0" | head -1)
+if [ -n "$baseline_sha" ]; then
+  git stash
+  git checkout "$baseline_sha"
+  bundle exec rake test 2>&1 | tail -3 > /tmp/phase0-baseline.txt
+  git checkout -
+  git stash pop 2>/dev/null || true
+fi
+cat /tmp/phase0-baseline.txt
+```
+
+Extract the `N runs, M assertions, X failures, Y errors, Z skips` line.
+That's the baseline.
+
+- [ ] **Step 2: Run `rake test` on the current (post-Phase-0) tree**
+
+```bash
+bundle exec rake test 2>&1 | tee /tmp/phase0-current.txt
 ```
 
 Expected:
 - All pre-existing tests still pass.
-- New `GoldenParityTest` passes for Phase-0 fixtures.
-- New `GoldenParityTest` skips for Phase-1 fixtures with `phase-1:*` reasons.
+- New `GoldenParityTest` passes for Phase-0 fixtures (the ones with
+  committed goldens, excluding `image_hc`).
+- New `GoldenParityTest` skips for Phase-1 fixtures and
+  missing-fixture cases.
 - `GoldenLintTest` passes.
 - `GoldenHelpersTest` passes.
 
 If any pre-existing test FAILS, STOP. Phase 0 must not regress the gem.
 
-- [ ] **Step 2: Count skips**
+- [ ] **Step 3: Compare baseline vs. current**
 
 ```bash
-bundle exec rake test 2>&1 | grep -c "Skipped"
+baseline_failures=$(grep -oE '[0-9]+ failures' /tmp/phase0-baseline.txt | awk '{print $1}')
+current_failures=$(grep -oE '[0-9]+ failures' /tmp/phase0-current.txt | awk '{print $1}')
+baseline_errors=$(grep -oE '[0-9]+ errors' /tmp/phase0-baseline.txt | awk '{print $1}')
+current_errors=$(grep -oE '[0-9]+ errors' /tmp/phase0-current.txt | awk '{print $1}')
+
+[ "$current_failures" = "$baseline_failures" ] && \
+[ "$current_errors" = "$baseline_errors" ] || \
+  { echo "REGRESSION: failures/errors moved from $baseline_failures/$baseline_errors to $current_failures/$current_errors"; exit 1; }
 ```
 
-Expected: a count equal to the number of entries in `PHASE_1_SKIPS` plus any fixtures not yet authored. Record the number in the Phase 0 completion commit message.
+Expected: no regression in failures or errors.
 
-- [ ] **Step 3: Run `golden:lint`**
+- [ ] **Step 4: Count skips**
+
+```bash
+grep -oE '[0-9]+ skips' /tmp/phase0-current.txt
+```
+
+Expected: a count equal to the number of entries in `PHASE_1_SKIPS`
+that have fixture files committed, plus any fixtures not yet authored
+(which skip with `fixture not yet authored`). Record the number in the
+Phase 0 completion commit message.
+
+- [ ] **Step 5: Run `golden:lint`**
 
 ```bash
 bundle exec rake golden:lint
@@ -801,7 +1169,7 @@ bundle exec rake golden:lint
 
 Expected: passes.
 
-- [ ] **Step 4: Final commit closing Phase 0**
+- [ ] **Step 6: Final commit closing Phase 0**
 
 If any loose ends were fixed during the gate run, commit them:
 
