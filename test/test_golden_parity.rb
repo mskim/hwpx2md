@@ -25,7 +25,6 @@ class GoldenParityTest < Minitest::Test
     "image_hp_legacy"   => "phase-1:legacy-hp-img",
     "footnotes"         => "phase-1:gfm-footnotes",
     "math_complex"      => "phase-1:math-fallback",
-    "math_sqrt_indexed" => "phase-1:sqrt-index-order",
     "kitchen_sink"      => "phase-1:all-above",
   }.freeze
 

@@ -123,9 +123,16 @@ module EqToLatex
         index_term = match["index"] ? strip_braces(match["index"]) : nil
 
         replacement = if index_term
-                        " \\sqrt [#{base_term}]{#{index_term}} "
+                        # Pattern is "sqrt A of B" → \sqrt[A]{B}
+                        # The regex captures A as match["base"] and B as match["index"];
+                        # the names refer to the source positions, NOT LaTeX semantics.
+                        # In LaTeX, A is the index (root degree, in brackets) and B is
+                        # the radicand (in braces). No surrounding whitespace —
+                        # post-processing wraps space-separated tokens in braces, which
+                        # would turn "[3]" into "{[3]}".
+                        "\\sqrt[#{base_term}]{#{index_term}}"
                       else
-                        " \\sqrt {#{base_term}} "
+                        "\\sqrt{#{base_term}}"
                       end
         script = script.sub(pattern) { replacement }
       end

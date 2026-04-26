@@ -43,9 +43,11 @@ module EqToLatex
     end
 
     # Convert backslash prefix to Roman font command
-    # In Hangul equations, \ prefix means Roman (non-italic) text
+    # In Hangul equations, \ prefix means Roman (non-italic) text.
+    # A lone \ (not followed by a letter) signals Roman mode.
+    # Do NOT convert \cmd sequences — those are already LaTeX commands.
     def convert_backslash_to_roman(script)
-      script.gsub(/^\\| \\/, " \\rm ")
+      script.gsub(/^\\(?![a-zA-Z])| \\(?![a-zA-Z])/, " \\rm ")
     end
 
     # Decode HTML entities to actual characters
