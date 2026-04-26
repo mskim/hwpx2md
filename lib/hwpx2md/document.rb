@@ -32,10 +32,11 @@ module Hwpx2md
       raise Errno::ENOENT if document.nil?
       @document_xml = document.get_input_stream.read
       
-      # remove
-      # </hp:t></hp:run><hp:run charPrIDRef="16"><hp:t>
-      # </hp:t></hp:run><hp:run charPrIDRef="17"><hp:t>
-      @document_xml.gsub!(/<\/hp\:t><\/hp\:run><hp\:run charPrIDRef=\"\d+\"><hp\:t>/, "")
+      # NOTE: The run-merge gsub was removed in Task 8 because it collapsed
+      # adjacent runs with different charPrIDRef values (e.g. sup/sub), which
+      # made it impossible to apply per-run character styling (bold, italic,
+      # underline, sup, sub). Runs with the same charPrIDRef will be naturally
+      # concatenated by to_txt iteration; no merge is needed.
       # @document_xml.gsub!(/</hp:t></hp:run><hp:run charPrIDRef=\"\d\d\"><hp:t>/, "")
       # binding.pry if @document_xml =~/\*\*<\/hp:t><hp:t\scharStyleIDRef=\"\d\d\">/
       @document_xml.gsub!(/<\/hp\:t><hp\:t\scharStyleIDRef=\"\d\d\">/, "")

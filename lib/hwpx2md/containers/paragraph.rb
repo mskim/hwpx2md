@@ -164,9 +164,10 @@ module Hwpx2md
           charpr_id = run_node["charPrIDRef"]
           flags = charpr_table.lookup(charpr_id)
 
-          # Phase 1 Task 7: bold, italic, underline, strikethrough only.
-          # Spec nesting order outer→inner: <u> outermost, then ~~, then bold/italic.
-          # Sup/sub comes in Task 8.
+          # Spec nesting order (innermost to outermost):
+          # bold/italic → strikethrough → sup/sub → underline.
+          # HTML wraps Markdown so emphasis delimiters never sit adjacent to
+          # HTML tags (CommonMark emphasis rules).
           out = text
           if flags[:bold] && flags[:italic]
             out = "***#{out}***"
@@ -175,8 +176,10 @@ module Hwpx2md
           elsif flags[:italic]
             out = "*#{out}*"
           end
-          out = "~~#{out}~~"     if flags[:strikethrough]
-          out = "<u>#{out}</u>"  if flags[:underline]
+          out = "~~#{out}~~"        if flags[:strikethrough]
+          out = "<sup>#{out}</sup>" if flags[:supscript]
+          out = "<sub>#{out}</sub>" if flags[:subscript]
+          out = "<u>#{out}</u>"     if flags[:underline]
           out
         end
 
