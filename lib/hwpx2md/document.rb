@@ -2,6 +2,7 @@ require 'hwpx2md/containers'
 require 'hwpx2md/elements'
 require 'hwpx2md/image_extractor'
 require 'hwpx2md/style_extractor'
+require 'hwpx2md/charpr_table'
 require 'nokogiri'
 require 'zip'
 require 'fileutils'
@@ -11,6 +12,7 @@ module Hwpx2md
   class Document
     attr_reader :xml, :doc, :zip, :styles
     attr_reader :styles_hash, :footnotes_hash
+    attr_reader :charpr_table
     attr_accessor :footnote_number
     attr_accessor :text_with_footnote
     attr_reader :para_footnote_numbers, :para_footnotes
@@ -43,6 +45,7 @@ module Hwpx2md
       @doc = Nokogiri::XML(@document_xml)
       # load_styles
       load_header
+      @charpr_table = @header_doc ? CharPrTable.from_header(@header_doc) : nil
       init_image_extractor
       init_style_extractor
       yield(self) if block_given?
@@ -129,7 +132,7 @@ module Hwpx2md
     def document_properties
       {
         font_size: font_size,
-        # hyperlinks: hyperlinks
+        charpr_table: @charpr_table,
       }
     end
 
