@@ -1,5 +1,6 @@
 require "hwpx2md/containers/text_run"
 require "hwpx2md/containers/container"
+require "hwpx2md/markdown/escaper"
 
 # ^<\?xml (.|\n)*?</hp:secPr> -> delete
 # <hp:footNote number="([0-9]*)" (.|\n)*?<hp:autoNum num="([0-9]*)" (.|\n)*?<hp:t>((.)*?)</hp:t>(.|\n)*?</hp:footNote>    -> [^$1] "[^$3]$5" # 주석처리
@@ -159,7 +160,8 @@ module Hwpx2md
                   end
                 # elsif run_node.path =~ /hp:t/
                 elsif run_node.name == 't'
-                  styled = wrap_with_charpr_styling(run_node.content, para_run)
+                  escaped = Hwpx2md::Markdown::Escaper.escape_inline(run_node.content)
+                  styled  = wrap_with_charpr_styling(escaped, para_run)
                   @para_text += styled
                 elsif run_node.name == 'script'
                   latex = eq2latex(run_node.content)
