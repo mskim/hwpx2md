@@ -16,7 +16,7 @@ class GoldenParityTest < Minitest::Test
     "hyperlink"         => "phase-0:deviation-hyperlink-not-implemented",
     "styles_basic"      => nil,
     "headings_toc"      => nil,
-    "list_bullet"       => "phase-1:list-detection",
+    "list_bullet"       => nil,
     "list_numbered"     => "phase-1:list-detection",
     "table_spans"       => nil,
     "image_hc"          => "phase-1:asset-extraction-signature",

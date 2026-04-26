@@ -137,6 +137,7 @@ module Hwpx2md
         font_size: font_size,
         charpr_table: @charpr_table,
         style_table: @style_table,
+        header_doc: @header_doc,
       }
     end
 
@@ -231,7 +232,11 @@ module Hwpx2md
           end
         end
       end
-      content.join("\n")
+      result = content.join("\n")
+      # Ensure output always ends with a single newline (list items return
+      # "- text" without trailing \n, regular paragraphs return "text\n" which
+      # the join already preserves; this covers the list-item case).
+      result.end_with?("\n") ? result : "#{result}\n"
     end
 
     def to_markdown

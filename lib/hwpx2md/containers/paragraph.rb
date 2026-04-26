@@ -75,6 +75,13 @@ module Hwpx2md
             return "#{"#" * level} #{text}\n"
           end
 
+          # Bullet list detection: paraPr with hh:heading type="BULLET"
+          if (kind = list_kind_for_para_pr) == :bullet
+            text = run_text_only.strip
+            return "- #{text}"
+          end
+          # Numbered lists handled in Task 11.
+
           @para_footnote_numbers = []
           @para_footnotes = []
           @para_text = ""
@@ -164,6 +171,31 @@ module Hwpx2md
         alias text to_s
 
         private
+
+        def run_text_only
+          @node.xpath(".//hp:t").map(&:content).join
+        end
+
+        def list_kind_for_para_pr
+          para_pr_id = @node["paraPrIDRef"]
+          return nil unless para_pr_id
+
+          header_doc = @document_properties[:header_doc]
+          return nil unless header_doc
+
+          ns = { "hh" => "http://www.hancom.co.kr/hwpml/2011/head" }
+          para_pr_node = header_doc.at_xpath("//hh:paraPr[@id='#{para_pr_id}']", ns)
+          return nil unless para_pr_node
+
+          heading = para_pr_node.at_xpath("hh:heading", ns)
+          return nil unless heading
+
+          case heading["type"]
+          when "BULLET" then :bullet
+          when "NUMBER" then :numbered
+          else nil
+          end
+        end
 
         def wrap_with_charpr_styling(text, run_node)
           charpr_table = @document_properties[:charpr_table]
