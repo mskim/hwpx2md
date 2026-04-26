@@ -42,10 +42,14 @@ module EqToLatex
       script.gsub(/\s+/, " ").strip
     end
 
-    # Convert backslash prefix to Roman font command
-    # In Hangul equations, \ prefix means Roman (non-italic) text.
-    # A lone \ (not followed by a letter) signals Roman mode.
-    # Do NOT convert \cmd sequences — those are already LaTeX commands.
+    # Convert a lone backslash to \rm (Roman-mode escape).
+    #
+    # In Hangul equation source, "\" alone marks a transition into Roman
+    # (non-italic) text mode. The negative-lookahead (?![a-zA-Z]) ensures
+    # we only convert genuinely-lone backslashes, NOT LaTeX commands like
+    # \sqrt, \dfrac, \frac that earlier pipeline stages have already
+    # emitted. Without the lookahead, "\sqrt[3]{x}" would be clobbered into
+    # "\rm sqrt[3]{x}", which post-processing then mangles further.
     def convert_backslash_to_roman(script)
       script.gsub(/^\\(?![a-zA-Z])| \\(?![a-zA-Z])/, " \\rm ")
     end
