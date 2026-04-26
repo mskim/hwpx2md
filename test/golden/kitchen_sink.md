@@ -38,7 +38,7 @@ A numbered list:
 
 
 | Col A | Col B |
-|---|---|
+|:---|:---|
 | a1 | b1 |
 | a2 | b2 |
 
@@ -50,6 +50,7 @@ A simple equation: \[fraction equation\]
 
 
 A footnote reference[^1] demonstrating GFM footnotes.
+[^1]: footnote1
 
 
 
@@ -61,8 +62,7 @@ And an embedded image:
 
 
 
-![](kitchen_sink.assets/kitchen_sink-image1.png)
-
+![image](kitchen_sink.assets/kitchen_sink-image1.png)
 
 
 

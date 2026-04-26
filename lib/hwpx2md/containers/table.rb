@@ -72,7 +72,7 @@ module Hwpx2md
             when 'right'
               '---:'
             else # left or default
-              '---'
+              ':---'
             end
           end
           
@@ -106,7 +106,7 @@ module Hwpx2md
             table_rows.insert(1, alignment_separator)
           else
             # Add default left alignment separator
-            separator = "|" + (["---"] * column_count).join("|") + "|"
+            separator = "|" + ([":---"] * column_count).join("|") + "|"
             table_rows.insert(1, separator)
           end
 
