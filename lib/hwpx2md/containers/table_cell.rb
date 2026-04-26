@@ -51,11 +51,8 @@ module Hwpx2md
 
         # Get cell span information
         def spans
-          span_node = @node.at_xpath('hp:cellSpan')
-          return [1, 1] unless span_node
-          
-          col_span = span_node['colSpan']&.to_i || 1
-          row_span = span_node['rowSpan']&.to_i || 1
+          col_span = (@node['colSpan'] || @node.at_xpath('hp:cellSpan/@colSpan')&.value || '1').to_i
+          row_span = (@node['rowSpan'] || @node.at_xpath('hp:cellSpan/@rowSpan')&.value || '1').to_i
           [col_span, row_span]
         end
 
@@ -80,6 +77,23 @@ module Hwpx2md
           content = content.gsub('|', '\\|') # Escape pipe characters
           content = '&nbsp;' if content.empty? # Use non-breaking space for empty cells
           content
+        end
+
+        # Return text joining paragraphs with a space (for HTML rendering)
+        def text_for_html
+          parts = @node.xpath('.//hp:p').map { |p| p.xpath('.//hp:t').map(&:text).join('').strip }.reject(&:empty?)
+          parts.join(' ')
+        end
+
+        # Emit <td> with colspan/rowspan attributes for HTML table fallback
+        def to_html_td
+          attrs = +""
+          col_span, row_span = spans
+          attrs << %( colspan="#{col_span}") if col_span > 1
+          attrs << %( rowspan="#{row_span}") if row_span > 1
+          inner = text_for_html
+          inner = inner.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+          "<td#{attrs}>#{inner}</td>"
         end
 
       end

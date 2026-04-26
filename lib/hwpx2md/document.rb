@@ -224,7 +224,10 @@ module Hwpx2md
           end
         end
       end
-      content.join("\n")
+      result = content.join("\n")
+      # Collapse multiple trailing newlines after an HTML </table> to exactly one,
+      # since HWPX always appends a mandatory empty paragraph after table elements.
+      result.gsub(/(<\/table>)\n+\z/, "\\1\n")
     end
 
     def to_markdown

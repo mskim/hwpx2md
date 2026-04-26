@@ -26,32 +26,36 @@ module Hwpx2md
         def expanded_cells
           result = []
           current_cells = cells
-          
-          # Create a map of positions that are covered by spans
+
+          # Build a set of positions that are ABSORBED by another cell's span.
+          # A cell at (col, row) with colSpan=cs, rowSpan=rs absorbs all positions
+          # (col+c, row+r) for c in 0..cs-1, r in 0..rs-1, EXCEPT its own (col, row).
           skip_positions = {}
           current_cells.each do |cell|
             col, row = cell.position
             col_span, row_span = cell.spans
-            
-            # Mark positions that should be skipped due to spanning
-            if cell.merged?
-              (0...col_span).each do |c|
-                (0...row_span).each do |r|
-                  skip_positions[[col + c, row + r]] = true
-                end
+            next unless cell.merged?
+
+            (0...col_span).each do |c|
+              (0...row_span).each do |r|
+                next if c == 0 && r == 0  # skip the cell's own position
+                skip_positions[[col + c, row + r]] = true
               end
             end
           end
-          
-          # Add cells or empty placeholders based on the skip map
-          current_cells.each_with_index do |cell, idx|
+
+          current_cells.each do |cell|
             col, row = cell.position
             next if skip_positions[[col, row]]
-            
             result << cell
           end
-          
+
           result
+        end
+
+        # Return cells for HTML emission — excludes absorbed cells (same logic as expanded_cells)
+        def cells_for_html
+          expanded_cells
         end
 
         def to_markdown

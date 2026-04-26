@@ -19,7 +19,7 @@ class GoldenParityTest < Minitest::Test
     "headings_toc"      => "phase-1:toc-heading-mapping",
     "list_bullet"       => "phase-1:list-detection",
     "list_numbered"     => "phase-1:list-detection",
-    "table_spans"       => "phase-1:html-table-fallback",
+    "table_spans"       => nil,
     "image_hc"          => "phase-1:asset-extraction-signature",
     "image_hp_legacy"   => "phase-1:legacy-hp-img",
     "footnotes"         => "phase-1:gfm-footnotes",

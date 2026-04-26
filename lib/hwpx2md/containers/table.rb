@@ -79,12 +79,28 @@ module Hwpx2md
           "|#{separators.join('|')}|"
         end
 
+        # Returns true if any cell in the table has colSpan>1 or rowSpan>1
+        def has_spans?
+          rows.flat_map(&:cells).any?(&:merged?)
+        end
+
+        # Emit the table as an HTML <table> block (used when spans are present)
+        def to_html_table
+          out = +"<table>\n"
+          rows.each do |row|
+            out << "<tr>" << row.cells_for_html.map(&:to_html_td).join << "</tr>\n"
+          end
+          out << "</table>\n"
+          out
+        end
+
         def to_markdown
           return '' if rows.empty?
-          
+          return to_html_table if has_spans?
+
           # Convert rows to markdown format
           table_rows = rows.map { |row| row.to_markdown }
-          
+
           # If table has a header, add alignment separator after first row
           if has_header?
             table_rows.insert(1, alignment_separator)
@@ -93,7 +109,7 @@ module Hwpx2md
             separator = "|" + (["---"] * column_count).join("|") + "|"
             table_rows.insert(1, separator)
           end
-          
+
           # Join all rows with newlines and add extra newlines for readability
           "\n" + table_rows.join("\n") + "\n\n"
         end
