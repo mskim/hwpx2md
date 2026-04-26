@@ -28,8 +28,8 @@ mediated by `charPrIDRef` produces no `**` wrapping).
 | bold + italic                                      | `***text***`                |
 | `hh:charPr/hh:underline[@type!="NONE"]`            | `<u>text</u>`               |
 | `hh:charPr/hh:strikeout[@type!="NONE"]`            | `~~text~~`                  |
-| `hh:charPr/@position="SUPERSCRIPT"`                | `<sup>text</sup>`           |
-| `hh:charPr/@position="SUBSCRIPT"`                  | `<sub>text</sub>`           |
+| `hh:charPr/hh:supscript`                           | `<sup>text</sup>`           |
+| `hh:charPr/hh:subscript`                           | `<sub>text</sub>`           |
 | `hh:charPr/@textColor`                             | ignored (no output)         |
 | `hh:charPr/@height` (font size)                    | ignored (no output)         |
 | `hh:charPr/@fontRef` (font family)                 | ignored (no output)         |

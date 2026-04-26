@@ -47,21 +47,21 @@ should not be used as fixtures.
 
 | Canonical name | Status | Source / mapping | Constructs |
 | -------------- | ------ | ---------------- | ---------- |
-| styles_basic.hwpx | TODO | — | bold / italic / underline / strikethrough, each alone |
-| styles_nested.hwpx | TODO | — | bold+italic same run, underline+bold, sup/sub |
-| headings_toc.hwpx | TODO | — | 차례 제목 + 차례 1..3 hierarchy |
-| list_bullet.hwpx | TODO | — | flat bullets + one nest level |
-| list_numbered.hwpx | TODO | — | flat numbered + one nest level |
+| styles_basic.hwpx | DONE | hand-authored 2026-04-26 | bold / italic / underline / strikethrough, each alone |
+| styles_nested.hwpx | DONE | hand-authored 2026-04-26 | bold+italic same run, underline+bold, sup/sub |
+| headings_toc.hwpx | DONE | hand-authored 2026-04-26 | 차례 제목 + 차례 1..3 hierarchy |
+| list_bullet.hwpx | DONE | hand-authored 2026-04-26 | flat bullets only (HWP 글머리표 has no level concept; nesting exercised by list_numbered) |
+| list_numbered.hwpx | DONE | hand-authored 2026-04-26 | flat numbered + one nested level (paraPr 20 outer, paraPr 21 nested) |
 | table_simple.hwpx | RENAMED | sample_table.hwpx → table_simple.hwpx (confirmed 3×3, rowCnt=3 colCnt=3, no spans) | 3×3 table, no spans |
-| table_spans.hwpx | TODO | — | one colSpan=2, one rowSpan=2 |
-| image_hc.hwpx | TODO | — | modern hc:img |
-| image_hp_legacy.hwpx | TODO | — | legacy hp:img |
-| footnotes.hwpx | TODO | — | two refs, out of numeric order |
+| table_spans.hwpx | DONE | hand-authored 2026-04-26 (1× colSpan=2 + 1× rowSpan=2 confirmed) | one colSpan=2, one rowSpan=2 |
+| image_hc.hwpx | DONE | hand-authored 2026-04-26 | modern hc:img + image1.png in BinData |
+| image_hp_legacy.hwpx | DONE | hand-authored 2026-04-26 | HWP saves both hc:img and hp:img references; structurally similar to image_hc |
+| footnotes.hwpx | DONE | hand-authored 2026-04-26 | two footnote refs, num=1 and num=2 |
 | math_basic.hwpx | RENAMED | sample_math.hwpx → math_basic.hwpx (confirmed hp:equation, fraction script `{3x} over {y+z+b}`) | fraction equation (basic EqToLatex construct) |
-| math_complex.hwpx | TODO | — | equation that forces EqToLatex failure |
-| math_sqrt_indexed.hwpx | TODO | — | \sqrt[3]{x} to lock in base/index order |
-| hyperlink.hwpx | TODO | — | one external hyperlink |
-| kitchen_sink.hwpx | TODO | — | all of the above combined |
+| math_complex.hwpx | DONE | hand-authored 2026-04-26 | LIM, INT integral, nested fractions — all equations with EqToLatex-unfriendly syntax |
+| math_sqrt_indexed.hwpx | DONE | hand-authored 2026-04-26 | `sqrt[3]{x}` script content |
+| hyperlink.hwpx | DONE | hand-authored 2026-04-26 | hancom.com external link |
+| kitchen_sink.hwpx | DONE | hand-authored 2026-04-26 | combined: TOC styles, char flags, sup/sub, 2 tables, 4 footnotes, image, equations |
 
 ## Authoring procedure (per fixture)
 
@@ -77,27 +77,7 @@ should not be used as fixtures.
 
 ## Authoring queue (for human operator)
 
-The following fixtures need to be authored in Hangul Word. For each:
-1. Open Hangul Word.
-2. Apply the specified styles.
-3. Save As... `.hwpx` format to `test/data/<name>.hwpx`.
-4. Run `unzip -p test/data/<name>.hwpx Contents/section0.xml | head -c 2000`
-   and paste into the completion note.
-5. Commit and tick the box.
-
-- [ ] styles_basic.hwpx — three paragraphs: bold, italic, underline, strikethrough (one each, alone).
-- [ ] styles_nested.hwpx — paragraphs combining bold+italic, underline+bold, superscript, subscript.
-- [ ] headings_toc.hwpx — one "차례 제목", two "차례 1", two "차례 2", one "차례 3".
-- [ ] list_bullet.hwpx — flat bullet list + one nested level.
-- [ ] list_numbered.hwpx — flat numbered list + one nested level.
-- [ ] table_spans.hwpx — table with one colSpan=2 and one rowSpan=2.
-- [ ] image_hc.hwpx — paragraph with an embedded image (modern hc:img form, default on current HWP).
-- [ ] image_hp_legacy.hwpx — same, using legacy hp:img form.
-- [ ] footnotes.hwpx — two footnote references where id=7 is referenced before id=3.
-- [ ] math_complex.hwpx — equation using syntax the Ruby EqToLatex cannot translate.
-- [ ] math_sqrt_indexed.hwpx — a 3rd root of x via Hangul equation editor.
-- [ ] hyperlink.hwpx — one external hyperlink.
-- [ ] kitchen_sink.hwpx — one example of each of the above in a single document.
+All canonical fixtures have been authored. See `Status` column above.
 
 ## Phase-0 deviations
 
