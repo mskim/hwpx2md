@@ -75,12 +75,17 @@ module Hwpx2md
             return "#{"#" * level} #{text}\n"
           end
 
-          # Bullet list detection: paraPr with hh:heading type="BULLET"
-          if (kind = list_kind_for_para_pr) == :bullet
+          # Bullet/numbered list detection: paraPr with hh:heading type="BULLET"/"NUMBER"
+          desc = list_descriptor_for_para_pr
+          if desc && desc[0] == :bullet
             text = run_text_only.strip
-            return "- #{text}"
+            indent = "  " * desc[1]
+            return "#{indent}- #{text}"
           end
-          # Numbered lists handled in Task 11.
+          if desc && desc[0] == :numbered
+            text = run_text_only.strip
+            return { type: :numbered_item, level: desc[1], text: text }
+          end
 
           @para_footnote_numbers = []
           @para_footnotes = []
@@ -176,7 +181,7 @@ module Hwpx2md
           @node.xpath(".//hp:t").map(&:content).join
         end
 
-        def list_kind_for_para_pr
+        def list_descriptor_for_para_pr
           para_pr_id = @node["paraPrIDRef"]
           return nil unless para_pr_id
 
@@ -190,9 +195,22 @@ module Hwpx2md
           heading = para_pr_node.at_xpath("hh:heading", ns)
           return nil unless heading
 
+          level = (heading["level"] || "0").to_i
+          id_ref = heading["idRef"]
+
+          # Only treat as a real list item when the referenced numbering definition
+          # has start="0" (actual list). Definitions with start > 0 are heading/outline
+          # styles that happen to use a NUMBER type but are not list items.
+          if id_ref && id_ref != "0"
+            numbering_node = header_doc.at_xpath("//hh:numbering[@id='#{id_ref}']", ns)
+            if numbering_node && (numbering_node["start"] || "0").to_i > 0
+              return nil
+            end
+          end
+
           case heading["type"]
-          when "BULLET" then :bullet
-          when "NUMBER" then :numbered
+          when "BULLET" then [:bullet, level]
+          when "NUMBER" then [:numbered, level]
           else nil
           end
         end

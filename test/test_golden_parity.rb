@@ -17,7 +17,7 @@ class GoldenParityTest < Minitest::Test
     "styles_basic"      => nil,
     "headings_toc"      => nil,
     "list_bullet"       => nil,
-    "list_numbered"     => "phase-1:list-detection",
+    "list_numbered"     => nil,
     "table_spans"       => nil,
     "image_hc"          => "phase-1:asset-extraction-signature",
     "image_hp_legacy"   => "phase-1:legacy-hp-img",

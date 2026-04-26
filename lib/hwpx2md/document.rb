@@ -228,10 +228,29 @@ module Hwpx2md
             end
             # Add paragraph text
             para_text = parse_paragraph_from(node).to_txt(self)
-            content << para_text unless para_text.strip.empty? && pic_nodes.any?
+            # para_text may be a String or a Hash sentinel (numbered list item)
+            skip_para = para_text.is_a?(String) ? para_text.strip.empty? && pic_nodes.any? : false
+            content << para_text unless skip_para
           end
         end
       end
+      # Post-process numbered list sentinels into sequenced lines.
+      counters = Hash.new(0)
+      prev_level = -1
+      content.map! do |entry|
+        next entry unless entry.is_a?(Hash) && entry[:type] == :numbered_item
+        level = entry[:level]
+        if level > prev_level
+          counters[level] = 1
+        else
+          counters[level] += 1
+          counters.delete_if { |k, _| k > level }
+        end
+        prev_level = level
+        indent = "  " * level
+        "#{indent}#{counters[level]}. #{entry[:text]}"
+      end
+
       result = content.join("\n")
       # Ensure output always ends with a single newline (list items return
       # "- text" without trailing \n, regular paragraphs return "text\n" which
