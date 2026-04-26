@@ -87,6 +87,7 @@ Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the l
 - table_simple: separator row uses `:---` (explicit left-align) instead of `---` (no colons) as required by spec [ref: spec § Block constructs — "GFM pipe table, cells left-aligned"]
 - math_basic: equations wrapped in single `$...$` instead of `$$...$$` as required by spec [ref: spec § Block constructs — `hp:equation/hp:script` → `$$<latex>$$`]
 - hyperlink: gem does not implement hyperlink rendering — `hp:fieldBegin type="HYPERLINK"` and linked text are emitted as plain text instead of `[text](url)` [ref: spec § Block constructs — "hyperlink run → `[text](url)`"]
+- math_complex: golden regenerated 2026-04-26 — Phase 0 golden was inconsistent with the spec's "paragraph boundaries always emit \n\n" rule (it collapsed multiple consecutive empty source paragraphs into a single blank line, but math_basic.md preserves them). Updated to faithfully reflect spec-correct gem output.
 
 ## Legacy fixtures
 
