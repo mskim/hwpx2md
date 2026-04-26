@@ -55,7 +55,7 @@ should not be used as fixtures.
 | table_simple.hwpx | RENAMED | sample_table.hwpx → table_simple.hwpx (confirmed 3×3, rowCnt=3 colCnt=3, no spans) | 3×3 table, no spans |
 | table_spans.hwpx | DONE | hand-authored 2026-04-26 (1× colSpan=2 + 1× rowSpan=2 confirmed) | one colSpan=2, one rowSpan=2 |
 | image_hc.hwpx | DONE | hand-authored 2026-04-26 | modern hc:img + image1.png in BinData |
-| image_hp_legacy.hwpx | DONE | hand-authored 2026-04-26 | HWP saves both hc:img and hp:img references; structurally similar to image_hc |
+| image_hp_legacy.hwpx | DONE | hand-authored 2026-04-26; golden regenerated Task 13 (Phase-0 paragraph-boundary rule) | HWP saves both hc:img and hp:img references; structurally identical to image_hc; hc:img binaryItemIDRef already handled by Task 12 |
 | footnotes.hwpx | DONE | hand-authored 2026-04-26 | two footnote refs, num=1 and num=2 |
 | math_basic.hwpx | RENAMED | sample_math.hwpx → math_basic.hwpx (confirmed hp:equation, fraction script `{3x} over {y+z+b}`) | fraction equation (basic EqToLatex construct) |
 | math_complex.hwpx | DONE | hand-authored 2026-04-26 | LIM, INT integral, nested fractions — all equations with EqToLatex-unfriendly syntax |
