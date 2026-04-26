@@ -19,7 +19,7 @@ class GoldenParityTest < Minitest::Test
     "list_bullet"       => nil,
     "list_numbered"     => nil,
     "table_spans"       => nil,
-    "image_hc"          => "phase-1:asset-extraction-signature",
+    "image_hc"          => nil,
     "image_hp_legacy"   => "phase-1:legacy-hp-img",
     "footnotes"         => "phase-1:gfm-footnotes",
     "kitchen_sink"      => "phase-1:all-above",
@@ -40,17 +40,14 @@ class GoldenParityTest < Minitest::Test
         skip("golden not yet authored: #{golden_path}")
       end
 
-      actual_md = convert(fixture_path, name)
+      # Wipe & recreate the assets dir ONCE before conversion.
+      actual_assets_dir = GoldenHelpers.tmp_assets_dir(name)
+      actual_md = convert(fixture_path, name, actual_assets_dir)
       expected_md = File.read(golden_path, mode: "rb").force_encoding("UTF-8")
 
-      assert_equal(expected_md, actual_md,
-        "markdown mismatch for fixture #{name}")
+      assert_equal(expected_md, actual_md, "markdown mismatch for fixture #{name}")
 
-      # Phase 0 note: convert() does not yet pass assets_dir into the Ruby gem,
-      # so this assertion currently compares empty manifests. Phase 1 wires
-      # assets_dir through Hwpx2md::Document#to_markdown and this becomes live.
       expected_assets_dir = File.join(GOLDEN_DIR, "#{name}.assets")
-      actual_assets_dir   = GoldenHelpers.tmp_assets_dir(name)
       assert_equal(
         GoldenHelpers.asset_manifest(expected_assets_dir),
         GoldenHelpers.asset_manifest(actual_assets_dir),
@@ -63,10 +60,8 @@ class GoldenParityTest < Minitest::Test
 
   private
 
-  def convert(fixture_path, name)
+  def convert(fixture_path, name, assets_dir)
     doc = Hwpx2md::Document.open(fixture_path)
-    # Phase 0 uses the existing Document#to_markdown surface.
-    # Phase 1 will replace this with a signature that accepts assets_dir.
-    doc.to_markdown
+    doc.to_markdown(assets_dir: assets_dir)
   end
 end

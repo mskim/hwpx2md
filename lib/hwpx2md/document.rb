@@ -206,9 +206,35 @@ module Hwpx2md
       paragraphs.map(&:to_s).join("\n")
     end
 
-    def to_txt
+    def to_txt(assets_dir: nil)
       content = []
-      image_paths = @image_extractor&.relative_paths || {}
+
+      # Determine fixture basename for canonical asset naming
+      fixture_basename = (@zip.name.is_a?(String) ? File.basename(@zip.name, '.hwpx') : nil)
+
+      # Build image paths: when assets_dir provided, extract with canonical naming;
+      # otherwise fall back to relative_paths for legacy callers.
+      image_paths = if assets_dir && @image_extractor&.has_images?
+        FileUtils.mkdir_p(assets_dir)
+        bin_items = @image_extractor.bin_items
+        @image_extractor.images.each_with_object({}) do |image_node, paths|
+          next unless image_node.valid?
+          bid = image_node.bin_item_id
+          ext = image_node.extension || ".png"
+          ext = ".#{ext}" unless ext.start_with?(".")
+          filename = "#{fixture_basename}-#{bid}#{ext}"
+          dest = File.join(assets_dir, filename)
+          entry = @zip.find_entry(image_node.source_path)
+          if entry
+            # Write raw bytes — no re-encoding
+            File.open(dest, "wb") { |f| f.write(entry.get_input_stream.read) }
+          end
+          # Markdown link is relative to the document: <fixture>.assets/<filename>
+          paths[bid] = "#{fixture_basename}.assets/#{filename}"
+        end
+      else
+        @image_extractor&.relative_paths || {}
+      end
 
       @doc.xpath('//hs:sec/*').each do |node|
         case node.name
@@ -251,6 +277,26 @@ module Hwpx2md
         "#{indent}#{counters[level]}. #{entry[:text]}"
       end
 
+      # Remove empty-paragraph sentinels ("\n") that are immediately adjacent to
+      # image markdown entries. HWPX wraps images in paragraphs flanked by empty
+      # structural paragraphs; these produce spurious blank lines when joined.
+      # ImageNode#to_markdown already includes a trailing "\n", so the image
+      # entry itself provides the blank-line gap — the adjacent sentinels are
+      # redundant.  Also strip a leading "\n" sentinel (secPr para) when images
+      # are present.
+      image_indices = content.each_index.select { |i| content[i].is_a?(String) && content[i].match?(/\A!\[/) }
+      if image_indices.any?
+        to_remove = image_indices.flat_map do |idx|
+          neighbors = []
+          neighbors << (idx - 1) if idx > 0 && content[idx - 1] == "\n"
+          neighbors << (idx + 1) if idx < content.size - 1 && content[idx + 1] == "\n"
+          neighbors
+        end
+        to_remove.unshift(0) if content.first == "\n"
+        to_remove.uniq!
+        content.delete_if.with_index { |_, i| to_remove.include?(i) }
+      end
+
       result = content.join("\n")
       # Ensure output always ends with a single newline (list items return
       # "- text" without trailing \n, regular paragraphs return "text\n" which
@@ -258,8 +304,8 @@ module Hwpx2md
       result.end_with?("\n") ? result : "#{result}\n"
     end
 
-    def to_markdown
-      to_txt
+    def to_markdown(assets_dir: nil)
+      to_txt(assets_dir: assets_dir)
     end
 
     def to_html

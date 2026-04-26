@@ -25,9 +25,15 @@ module Hwpx2md
         # Get the binary item reference ID
         def bin_item_id
           @bin_item_id ||= begin
-            # Look for binItemIDRef in hp:img or hp:imgRect
+            # hp:img / hp:imgRect with binItemIDRef (older format)
             img_node = @node.at_xpath(".//hp:img|.//hp:imgRect")
-            img_node&.attribute("binItemIDRef")&.value
+            id = img_node&.attribute("binItemIDRef")&.value
+            # hc:img with binaryItemIDRef (newer hc-namespace format)
+            unless id
+              hc_img = @node.at_xpath(".//hc:img")
+              id = hc_img&.attribute("binaryItemIDRef")&.value
+            end
+            id
           end
         end
 
@@ -70,10 +76,10 @@ module Hwpx2md
         # Generate markdown image syntax
         #
         # @param image_path [String] Path to the extracted image
-        # @return [String] Markdown image syntax
+        # @return [String] Markdown image syntax with trailing newline
         def to_markdown(image_path)
-          alt_text = caption || "image"
-          "![#{alt_text}](#{image_path})"
+          alt_text = caption || ""
+          "![#{alt_text}](#{image_path})\n"
         end
 
         # Generate HTML img tag

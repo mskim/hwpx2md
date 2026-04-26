@@ -32,4 +32,9 @@ module GoldenHelpers
     FileUtils.mkdir_p(dir)
     dir
   end
+
+  def tmp_assets_path(name)
+    raise ArgumentError, "unsafe name: #{name.inspect}" if name.to_s.match?(%r{[\\/]|\.\.})
+    File.join(__dir__, "..", "..", "tmp", "golden", "#{name}.assets")
+  end
 end
