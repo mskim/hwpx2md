@@ -784,6 +784,21 @@ EOF
 
 **Why:** un-skips `styles_basic`. The golden uses `**bold**`, `*italic*`, `<u>...</u>`, `~~...~~`. Each run reads its `charPrIDRef`, looks up the flags via `CharPrTable`, and wraps text accordingly.
 
+**Escape-rules ordering check (do this BEFORE Step 1):**
+
+Task 16 implements text escape rules and is sequenced after this task. That ordering is fine ONLY if no current fixture's run text contains a Markdown special character (`*`, `_`, `[`, `]`, `<`, `~`, `` ` ``, `\`). If any does, this task's wrapping would coincidentally pass for that fixture even though escaping is missing — and Task 16 would then break it. Verify before proceeding:
+
+```bash
+cd /Users/mskim/Development/wehanglul/hwpx2md-phase-1
+for f in test/data/*.hwpx; do
+  unzip -p "$f" Contents/section0.xml 2>/dev/null | \
+    grep -oE '<hp:t[^>]*>[^<]*' | \
+    grep -E '[\*_`\[\]<>~\\]' && echo "FOUND special chars in $f"
+done
+```
+
+If any fixture contains run text with Markdown special chars, STOP and surface to controller — Task 16 must move ahead of this task. As of plan-write time, all fixtures contain plain ASCII / Hangul text only, so this check should produce zero hits.
+
 **Files:**
 - Modify: `lib/hwpx2md/containers/paragraph.rb` (or text_run.rb if cleanly possible)
 - Modify: `test/test_golden_parity.rb`
@@ -1157,7 +1172,7 @@ Implementation depends on what the XML actually exposes. You'll likely need to:
 - Read its `start` attribute (or whatever level marker exists)
 - Possibly cross-reference an `hh:numbering` definition
 
-If level info is genuinely absent from the XML and only inferable from numbering ID's structure, accept that and hard-code level=1 for paraPrIDRef=21 in this fixture — make a note in FIXTURES.md that nesting-level detection is heuristic.
+If you cannot find a deterministic level signal in the XML (i.e., the level depends on the paraPr definition itself, and the only way to distinguish outer from nested paraPrs is by their differences in numbering refs or indent values), STOP and surface to the controller. Do NOT hardcode a fixture-specific mapping like "paraPrIDRef=21 means level 1" — that breaks the parity contract for any future numbered list fixture.
 
 Replace the bullet/numbered check in `to_txt`:
 
@@ -1174,9 +1189,31 @@ end
 
 - [ ] **Step 4: Number sequencing**
 
-For numbered lists, the spec uses `1.` for every numbered item (Markdown renumbers automatically). Don't try to track real numbers. The golden uses `1. 2. 3.` for outer and `1. 2.` for nested — but that's what HWP's preview shows; the spec says emit `1.` for all and let Markdown renderers number them. Verify against the golden.
+The golden uses LITERAL sequential numbers — `1.`, `2.`, `3.` for outer items and `1.`, `2.` for nested. The Markdown auto-renumber convention (every line as `1.`) is NOT what the golden expects. Verify:
 
-If the golden uses literal `1.`, `2.`, `3.` (rather than all `1.`), the implementer must track sequence per level. Read the golden first to decide.
+```bash
+cat test/golden/list_numbered.md
+```
+
+You should see lines starting `1. First`, `2. Second`, `  1. Nested child`, `  2. Another nested child`, `3. Third`.
+
+Track sequence per level. Reset the counter when entering a deeper level (nesting), and continue the parent counter when popping back. Pseudo:
+
+```ruby
+counters = Hash.new(0)  # level → next number
+runs = paragraphs_in_section.each_with_index do |para, i|
+  desc = list_descriptor_for_para_pr(para["paraPrIDRef"])
+  next regular_paragraph(para) unless desc
+  kind, level = desc
+  counters[level] += 1
+  reset_deeper_counters!(counters, level)  # nested counters restart on level change
+  prefix = (kind == :bullet) ? "- " : "#{counters[level]}. "
+  indent = "  " * level
+  "#{indent}#{prefix}#{run_text_only(para).strip}"
+end
+```
+
+Where `reset_deeper_counters!(counters, level)` zeroes any `counters[k]` where `k > level`. The implementation may live in `Document#to_txt` (which sees all paragraphs in order) rather than `Paragraph#to_txt` (which sees one paragraph at a time and can't number).
 
 - [ ] **Step 5: Run, fix whitespace, commit**
 
@@ -1218,19 +1255,72 @@ end
 
 Backward-compat: if assets_dir is nil, images are still emitted as `![](...)` but no file is written.
 
-- [ ] **Step 2: Update the harness `convert` method**
+- [ ] **Step 2: Update the harness so the assets dir is computed ONCE per test**
 
-In `test/test_golden_parity.rb`:
+The current harness (Phase 0) calls `GoldenHelpers.tmp_assets_dir(name)` in the assertion block to get a fresh-and-empty dir, expecting the gem to have populated it. But Phase 0's `convert()` doesn't actually pass the dir to the gem — so the dir always stays empty and the assertion compares `{} == {}`.
+
+For Phase 1, the dir must be created ONCE and reused. Two problems to solve:
+1. `tmp_assets_dir(name)` does `rm_rf` on every call. Calling it twice (once in `convert`, once in the assertion) wipes the gem's output.
+2. The gem and the assertion need the SAME path string.
+
+Fix: refactor `GoldenHelpers` to split the destructive setup from the read-only path lookup, OR cache the path on the test instance. Pick the simpler one — split the helpers:
+
+In `test/support/golden_helpers.rb`:
 
 ```ruby
-def convert(fixture_path, name)
+def tmp_assets_dir(name)
+  raise ArgumentError, "unsafe name: #{name.inspect}" if name.to_s.match?(%r{[\\/]|\.\.})
+  dir = tmp_assets_path(name)
+  FileUtils.rm_rf(dir)
+  FileUtils.mkdir_p(dir)
+  dir
+end
+
+def tmp_assets_path(name)
+  raise ArgumentError, "unsafe name: #{name.inspect}" if name.to_s.match?(%r{[\\/]|\.\.})
+  File.join(__dir__, "..", "..", "tmp", "golden", "#{name}.assets")
+end
+```
+
+In `test/test_golden_parity.rb`, restructure each test to:
+
+```ruby
+define_method("test_#{name}") do
+  skip_reason = PHASE_1_SKIPS[name]
+  skip(skip_reason) if skip_reason
+
+  unless File.exist?(fixture_path)
+    skip("fixture not yet authored: #{fixture_path}")
+  end
+  unless File.exist?(golden_path)
+    skip("golden not yet authored: #{golden_path}")
+  end
+
+  # Wipe & recreate the assets dir ONCE before conversion.
+  actual_assets_dir = GoldenHelpers.tmp_assets_dir(name)
+  actual_md = convert(fixture_path, name, actual_assets_dir)
+  expected_md = File.read(golden_path, mode: "rb").force_encoding("UTF-8")
+  assert_equal(expected_md, actual_md, "markdown mismatch for fixture #{name}")
+
+  expected_assets_dir = File.join(GOLDEN_DIR, "#{name}.assets")
+  assert_equal(
+    GoldenHelpers.asset_manifest(expected_assets_dir),
+    GoldenHelpers.asset_manifest(actual_assets_dir),
+    "asset manifest mismatch for #{name}:\n" \
+      "  expected: #{GoldenHelpers.asset_manifest(expected_assets_dir).inspect}\n" \
+      "  actual:   #{GoldenHelpers.asset_manifest(actual_assets_dir).inspect}"
+  )
+end
+
+# ...
+
+def convert(fixture_path, name, assets_dir)
   doc = Hwpx2md::Document.open(fixture_path)
-  assets_dir = GoldenHelpers.tmp_assets_dir(name)
   doc.to_markdown(assets_dir: assets_dir)
 end
 ```
 
-Now `tmp_assets_dir(name)` returns a fresh empty dir; the gem writes assets there; the assertion compares against `test/golden/<name>.assets/`.
+Now the dir is wiped once at the top of the test; both the gem (via `convert`'s `assets_dir` arg) and the assertion (via `actual_assets_dir`) see the same path; no double-wipe.
 
 - [ ] **Step 3: Implement image extraction in `ImageNode`**
 
@@ -1537,13 +1627,24 @@ end
 
 - [ ] **Step 3: Apply at run-text emission time**
 
-In `Paragraph#to_txt`, the spot where `@para_text += run_node.content` becomes:
+CRITICAL: `Hwpx2md::Markdown::Escaper.escape_inline` is called ONLY on the raw text content of `hp:t` nodes — never on built-up Markdown buffers, never on the gem's own emitted markup like `<u>`/`<sup>`/`<table>`/`<td colspan=…>` (which Tasks 5, 7, 8 emit). If you apply it to a built-up paragraph string, you will escape the gem's own HTML and produce broken output.
+
+In `Paragraph#to_txt`, the single spot where `@para_text += run_node.content` becomes:
 
 ```ruby
-@para_text += Hwpx2md::Markdown::Escaper.escape_inline(run_node.content)
+escaped = Hwpx2md::Markdown::Escaper.escape_inline(run_node.content)
+@para_text += escaped
 ```
 
-(Apply BEFORE charPr wrapping so the wrapping characters themselves aren't escaped — see spec rule "wrappers are applied after escaping, and the wrapper characters themselves are never escaped.")
+When Task 7's `wrap_with_charpr_styling` is also active, the order is:
+
+```ruby
+escaped = Hwpx2md::Markdown::Escaper.escape_inline(run_node.content)
+styled  = wrap_with_charpr_styling(escaped, para_run)
+@para_text += styled
+```
+
+Escape FIRST, wrap SECOND — wrappers are gem output, not source content. The wrapping characters (`*`, `~`, `<u>`) themselves are never escaped because they're not in the source text.
 
 - [ ] **Step 4: Run full parity harness — all currently-passing tests must STILL pass**
 
@@ -1597,6 +1698,8 @@ Investigate and fix. Each fix is a sub-step, ideally one fix per commit.
 
 For each issue: identify which Task 1-16 component is responsible, fix it minimally, commit with message `fix: <component> — <symptom> in kitchen_sink`. Re-run.
 
+**Escalation budget:** if more than 3 distinct fix commits are needed to make `kitchen_sink` pass, STOP and surface to the controller. More than 3 means there's a structural integration issue that warrants a design discussion, not patch-as-you-go. The cumulative "fix kitchen_sink" cost is also a signal that one of Tasks 1-16 was implemented in a way that doesn't compose well — better to revisit it explicitly than to accumulate workarounds.
+
 - [ ] **Step 4: Run full parity harness — all 15 fixtures must pass**
 
 ```bash
@@ -1626,16 +1729,58 @@ EOF
 
 ---
 
+## Deferred to Phase 1.x or Phase 2
+
+The following spec rules are NOT exercised by any current fixture and are intentionally deferred. Phase 1 implements only what the goldens require.
+
+- **Whitespace collapse** (spec § Whitespace handling): "runs of two or more internal spaces collapse to one" plus the codepoint table (NBSP, U+3000, hp:tab, hp:fwSpace). No fixture currently has multi-space text or `hp:tab`/`hp:fwSpace` elements. Defer; add a fixture (`whitespace_edge.hwpx`) and a Phase 1.x task when needed.
+- **Soft line break** (`hp:lineBreak` → two trailing spaces + `\n` outside tables; `<br>` inside tables): no fixture currently contains `hp:lineBreak`. Defer.
+- **Horizontal rule** (HWPX divider control → `---`): no fixture exercises it. Defer.
+- **Paragraph alignment dropping**: spec says paragraph alignment is intentionally dropped; no test asserts this drop happens. Defer (or accept as implicitly verified by passing fixtures that have no alignment).
+
+If implementing Phase 1 reveals that one of these affects a currently-passing fixture (e.g., a fixture's run text contains a multi-space sequence that the spec says must collapse but the gem currently passes through verbatim), STOP and surface to controller before "fixing" — the golden may need to be regenerated as a Phase 0 deviation amendment.
+
 ## Final gate (after Task 17)
+
+- [ ] **Final 0: Capture pre-Phase-1 baseline test counts**
+
+Find the parent commit of the first Phase-1 commit and run the test suite against it to lock the baseline:
+
+```bash
+cd /Users/mskim/Development/wehanglul/hwpx2md-phase-1
+first_phase1_sha=$(git log --all --format="%H %s" | \
+  grep -E "^[0-9a-f]+ feat: wrap math equations" | awk '{print $1}' | tail -1)
+[ -n "$first_phase1_sha" ] || { echo "ERROR: cannot locate first Phase-1 commit"; exit 1; }
+baseline_sha="${first_phase1_sha}^"
+
+git stash --include-untracked >/dev/null 2>&1 || true
+git checkout "$baseline_sha"
+bundle exec rake test 2>&1 | tail -5 > /tmp/phase1-baseline.txt
+git checkout -
+git stash pop 2>/dev/null || true
+cat /tmp/phase1-baseline.txt
+```
+
+Expected baseline (post-Phase-0): 276 runs / ~12 failures / ~15 errors / ~20 skips. Record exact numbers.
 
 - [ ] **Final 1: Confirm no regression in broader test suite**
 
 ```bash
 cd /Users/mskim/Development/wehanglul/hwpx2md-phase-1
-bundle exec rake test 2>&1 | tail -5
+bundle exec rake test 2>&1 | tail -5 > /tmp/phase1-current.txt
+cat /tmp/phase1-current.txt
+
+baseline_failures=$(grep -oE '[0-9]+ failures' /tmp/phase1-baseline.txt | head -1 | awk '{print $1}')
+current_failures=$(grep -oE '[0-9]+ failures' /tmp/phase1-current.txt | head -1 | awk '{print $1}')
+baseline_errors=$(grep -oE '[0-9]+ errors' /tmp/phase1-baseline.txt | head -1 | awk '{print $1}')
+current_errors=$(grep -oE '[0-9]+ errors' /tmp/phase1-current.txt | head -1 | awk '{print $1}')
+
+[ "$current_failures" -le "$baseline_failures" ] && [ "$current_errors" -le "$baseline_errors" ] || \
+  { echo "REGRESSION: failures $baseline_failures→$current_failures, errors $baseline_errors→$current_errors"; exit 1; }
+echo "NO REGRESSION"
 ```
 
-The 12 pre-existing CLI failures + 15 pre-existing db_export errors should remain (Phase 1 didn't touch those modules). Total run count should INCREASE because previously-skipped parity tests now execute.
+The pre-existing CLI failures + db_export errors should remain at the baseline count. Total run count should INCREASE because previously-skipped parity tests now execute.
 
 - [ ] **Final 2: Confirm parity harness alone**
 
