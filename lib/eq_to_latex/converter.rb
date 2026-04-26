@@ -23,7 +23,7 @@ module EqToLatex
     # @param dollar_sign [Boolean] Wrap output in $ signs for inline math
     # @param display_mode [Boolean] Add \displaystyle to sum/int operators
     # @return [String] LaTeX formatted equation
-    def convert(script, dollar_sign: true, display_mode: false)
+    def convert(script, dollar_sign: true, display_mode: false, wrap: :inline)
       result = @processor.pre_process(script)
 
       result = apply_keyword_commands(result)
@@ -35,7 +35,13 @@ module EqToLatex
       result = apply_displaystyle(result) if display_mode
 
       result = @processor.post_process(result)
-      dollar_sign ? "$#{result}$" : result
+
+      case wrap
+      when :display then "$$#{result}$$"
+      when :inline  then dollar_sign ? "$#{result}$" : result
+      when :none    then result
+      else raise ArgumentError, "unknown wrap mode: #{wrap.inspect}"
+      end
     end
 
     private

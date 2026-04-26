@@ -24,7 +24,6 @@ class GoldenParityTest < Minitest::Test
     "image_hc"          => "phase-1:asset-extraction-signature",
     "image_hp_legacy"   => "phase-1:legacy-hp-img",
     "footnotes"         => "phase-1:gfm-footnotes",
-    "math_basic"        => "phase-0:deviation-single-dollar-math",
     "math_complex"      => "phase-1:math-fallback",
     "math_sqrt_indexed" => "phase-1:sqrt-index-order",
     "kitchen_sink"      => "phase-1:all-above",

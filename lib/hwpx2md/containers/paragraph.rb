@@ -62,7 +62,7 @@ module Hwpx2md
         end
 
         def eq2latex(eq_string)
-          latex = EqToLatex::Converter.new.convert(eq_string)
+          EqToLatex::Converter.new.convert(eq_string, wrap: :display)
         end
 
         def to_txt(_document)
