@@ -105,7 +105,8 @@ module Hwpx2md
               # Handle the run containing fieldBegin: emit pretexts, then start buffering
               if (span = link_spans.find { |s| s[:begin_run_idx] == run_idx })
                 span[:begin_run_pretexts].each do |pretext|
-                  styled = wrap_with_charpr_styling(pretext, para_run)
+                  escaped = Hwpx2md::Markdown::Escaper.escape_inline(pretext)
+                  styled = wrap_with_charpr_styling(escaped, para_run)
                   @para_text += styled
                 end
                 link_buffer = +""
@@ -119,7 +120,8 @@ module Hwpx2md
                 link_buffer = nil
                 current_url = nil
                 span[:end_run_posttexts].each do |posttext|
-                  styled = wrap_with_charpr_styling(posttext, para_run)
+                  escaped = Hwpx2md::Markdown::Escaper.escape_inline(posttext)
+                  styled = wrap_with_charpr_styling(escaped, para_run)
                   @para_text += styled
                 end
                 next  # Skip normal processing for this run
