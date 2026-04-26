@@ -66,6 +66,15 @@ module Hwpx2md
         end
 
         def to_txt(_document)
+          # Heading detection: if the paragraph's styleIDRef maps to a TOC
+          # style, emit the paragraph as a Markdown heading.
+          style_id = @node["styleIDRef"]
+          style_table = @document_properties[:style_table]
+          if style_table && (level = style_table.heading_level_for(style_id))
+            text = @node.xpath(".//hp:t").map(&:content).join.strip
+            return "#{"#" * level} #{text}\n"
+          end
+
           @para_footnote_numbers = []
           @para_footnotes = []
           @para_text = ""

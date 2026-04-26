@@ -3,6 +3,7 @@ require 'hwpx2md/elements'
 require 'hwpx2md/image_extractor'
 require 'hwpx2md/style_extractor'
 require 'hwpx2md/charpr_table'
+require 'hwpx2md/style_table'
 require 'nokogiri'
 require 'zip'
 require 'fileutils'
@@ -12,7 +13,7 @@ module Hwpx2md
   class Document
     attr_reader :xml, :doc, :zip, :styles
     attr_reader :styles_hash, :footnotes_hash
-    attr_reader :charpr_table
+    attr_reader :charpr_table, :style_table
     attr_accessor :footnote_number
     attr_accessor :text_with_footnote
     attr_reader :para_footnote_numbers, :para_footnotes
@@ -47,6 +48,7 @@ module Hwpx2md
       # load_styles
       load_header
       @charpr_table = @header_doc ? CharPrTable.from_header(@header_doc) : nil
+      @style_table = @header_doc ? StyleTable.from_header(@header_doc) : nil
       init_image_extractor
       init_style_extractor
       yield(self) if block_given?
@@ -134,6 +136,7 @@ module Hwpx2md
       {
         font_size: font_size,
         charpr_table: @charpr_table,
+        style_table: @style_table,
       }
     end
 
@@ -227,6 +230,17 @@ module Hwpx2md
             content << para_text unless para_text.strip.empty? && pic_nodes.any?
           end
         end
+      end
+      # Remove whitespace-only entries that are adjacent to heading entries.
+      # These are HWPX structural artifacts (empty paragraphs between TOC-style
+      # headings) that should not produce extra blank lines in Markdown output.
+      # Whitespace-only entries between body paragraphs are preserved.
+      heading_pattern = /\A#/
+      content.reject!.with_index do |item, i|
+        next false unless item.strip.empty?
+        prev_is_heading = i > 0 && content[i - 1]&.match?(heading_pattern)
+        next_is_heading = content[i + 1]&.match?(heading_pattern)
+        prev_is_heading || next_is_heading
       end
       content.join("\n")
     end

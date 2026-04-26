@@ -15,7 +15,7 @@ class GoldenParityTest < Minitest::Test
   PHASE_1_SKIPS = {
     "hyperlink"         => "phase-0:deviation-hyperlink-not-implemented",
     "styles_basic"      => nil,
-    "headings_toc"      => "phase-1:toc-heading-mapping",
+    "headings_toc"      => nil,
     "list_bullet"       => "phase-1:list-detection",
     "list_numbered"     => "phase-1:list-detection",
     "table_spans"       => nil,
