@@ -198,9 +198,13 @@ module Hwpx2md
           level = (heading["level"] || "0").to_i
           id_ref = heading["idRef"]
 
-          # Only treat as a real list item when the referenced numbering definition
-          # has start="0" (actual list). Definitions with start > 0 are heading/outline
-          # styles that happen to use a NUMBER type but are not list items.
+          # Heuristic: distinguish real numbered lists from heading-style outline numbering.
+          # HWPX paraPrs that reference an hh:numbering definition with start="0" are
+          # treated as actual lists; start>0 is treated as heading-style and skipped here.
+          # This is the only signal currently available, but a valid list authored to
+          # start at 1 (e.g., Author chooses "start at 1" in HWP UI) would be silently
+          # suppressed. If a fixture surfaces this case, replace with a more reliable
+          # signal (e.g., numId usage pattern or a dedicated listStyle attribute).
           if id_ref && id_ref != "0"
             numbering_node = header_doc.at_xpath("//hh:numbering[@id='#{id_ref}']", ns)
             if numbering_node && (numbering_node["start"] || "0").to_i > 0
