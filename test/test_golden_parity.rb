@@ -13,7 +13,7 @@ class GoldenParityTest < Minitest::Test
   # Entries with a non-nil value are skipped; Phase 1 will un-skip by
   # removing the entry or setting it to nil.
   PHASE_1_SKIPS = {
-    "hyperlink"         => "phase-0:deviation-hyperlink-not-implemented",
+    "hyperlink"         => nil,
     "styles_basic"      => nil,
     "headings_toc"      => nil,
     "list_bullet"       => nil,

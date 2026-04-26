@@ -90,9 +90,48 @@ module Hwpx2md
           @para_footnote_numbers = []
           @para_footnotes = []
           @para_text = ""
+
+          # Build hyperlink spans
+          link_spans = scan_hyperlink_spans
+          link_buffer = nil
+          current_url = nil
+          # Sets of run indices to skip normal processing for
+          skip_run_indices = link_spans.flat_map { |s| (s[:begin]..s[:end]).to_a }.to_set
+
           para_nodes = @node.xpath(".//hp:run|.//hp:linesegarray")
-          para_nodes.each do |para_run|
+          para_nodes.each_with_index do |para_run, run_idx|
             if para_run.path =~ /hp:run/
+              # Handle the run containing fieldBegin: emit pretexts, then start buffering
+              if (span = link_spans.find { |s| s[:begin_run_idx] == run_idx })
+                span[:begin_run_pretexts].each do |pretext|
+                  styled = wrap_with_charpr_styling(pretext, para_run)
+                  @para_text += styled
+                end
+                link_buffer = +""
+                current_url = span[:url]
+                next  # Skip normal processing for this run
+              end
+
+              # Handle the run containing fieldEnd: emit link, then emit posttexts
+              if link_buffer && (span = link_spans.find { |s| s[:end_run_idx] == run_idx })
+                @para_text += "[#{link_buffer}](#{current_url})"
+                link_buffer = nil
+                current_url = nil
+                span[:end_run_posttexts].each do |posttext|
+                  styled = wrap_with_charpr_styling(posttext, para_run)
+                  @para_text += styled
+                end
+                next  # Skip normal processing for this run
+              end
+
+              # For runs inside a link span, buffer text only
+              if link_buffer && skip_run_indices.include?(run_idx)
+                para_run.xpath(".//hp:t").each do |t|
+                  link_buffer += t.content
+                end
+                next
+              end
+
               run_nodes = para_run.xpath(".//hp:ctrl|.//hp:t|.//hp:script")
               run_nodes.each do |run_node|
                 if run_node.path =~ /hp:ctrl/
@@ -131,7 +170,7 @@ module Hwpx2md
                   @para_text += styled
                 elsif run_node.name == 'script'
                   latex = eq2latex(run_node.content)
-                  @para_text += "#{latex}"
+                  @para_text += latex
                 end
               end
             elsif para_run.path =~ /hp:linesegarray/
@@ -176,6 +215,71 @@ module Hwpx2md
         alias text to_s
 
         private
+
+        # Scan the paragraph for hp:fieldBegin[@type="HYPERLINK"] / hp:fieldEnd pairs.
+        # Returns an array of hashes:
+        #   { begin: run_idx, end: run_idx, url: String,
+        #     begin_run_pretexts: [text,...], end_run_posttexts: [text,...] }
+        # begin/end are the first and last run indices whose hp:t nodes are link text.
+        # begin_run_pretexts: hp:t content in the fieldBegin run BEFORE the ctrl.
+        # end_run_posttexts: hp:t content in the fieldEnd run AFTER the ctrl.
+        def scan_hyperlink_spans
+          para_nodes = @node.xpath(".//hp:run|.//hp:linesegarray")
+          pending = {}  # fieldid -> span hash
+          spans = []
+
+          para_nodes.each_with_index do |node, idx|
+            next unless node.path =~ /hp:run/
+
+            node.xpath(".//hp:ctrl[.//hp:fieldBegin[@type='HYPERLINK']]").each do |ctrl|
+              fb = ctrl.at_xpath(".//hp:fieldBegin[@type='HYPERLINK']")
+              url = extract_hyperlink_url(fb)
+              next unless url
+              field_id = fb["fieldid"]
+              # Collect hp:t nodes in this run that appear BEFORE this ctrl
+              pretexts = ctrl.xpath("preceding-sibling::hp:t").map(&:content)
+              pending[field_id] = {
+                begin: idx + 1,  # link text starts in the NEXT run
+                url: url,
+                begin_run_pretexts: pretexts,
+                begin_run_idx: idx
+              }
+            end
+
+            node.xpath(".//hp:ctrl[.//hp:fieldEnd]").each do |ctrl|
+              fe = ctrl.at_xpath(".//hp:fieldEnd")
+              field_id = fe["fieldid"]
+              if (span_start = pending.delete(field_id))
+                # Collect hp:t nodes in this run AFTER this ctrl
+                posttexts = ctrl.xpath("following-sibling::hp:t").map(&:content)
+                spans << {
+                  begin: span_start[:begin],
+                  end: idx - 1,  # link text ends in the PREVIOUS run
+                  url: span_start[:url],
+                  begin_run_pretexts: span_start[:begin_run_pretexts],
+                  begin_run_idx: span_start[:begin_run_idx],
+                  end_run_posttexts: posttexts,
+                  end_run_idx: idx
+                }
+              end
+            end
+          end
+
+          spans
+        end
+
+        # Extract URL from hp:fieldBegin parameters.
+        # The Command stringParam has format: |https\://example.com/;0;0;0;
+        def extract_hyperlink_url(field_begin_node)
+          cmd_node = field_begin_node.at_xpath(".//hp:stringParam[@name='Command']|.//stringParam[@name='Command']")
+          return nil unless cmd_node
+
+          raw = cmd_node.content.strip
+          # Format: |https\://example.com/;0;0;0; OR https://example.com
+          # Strip leading pipe, unescape \:, strip trailing ;...
+          url = raw.sub(/\A\|/, "").gsub("\\:", ":").split(";").first
+          url&.strip
+        end
 
         def run_text_only
           @node.xpath(".//hp:t").map(&:content).join
