@@ -30,7 +30,7 @@ module Hwpx2md
             id = img_node&.attribute("binItemIDRef")&.value
             # hc:img with binaryItemIDRef (newer hc-namespace format)
             unless id
-              hc_img = @node.at_xpath(".//hc:img")
+              hc_img = @node.at_xpath(".//*[local-name()='img' and namespace-uri()!='http://www.hancom.co.kr/hwpml/2011/paragraph']")
               id = hc_img&.attribute("binaryItemIDRef")&.value
             end
             id

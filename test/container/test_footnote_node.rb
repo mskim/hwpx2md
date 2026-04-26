@@ -140,25 +140,28 @@ describe "Paragraph with footnotes" do
       assert_includes text, "[^", "Paragraph text should include footnote marker"
     end
 
-    it "to_txt includes footnote definitions" do
+    it "to_txt does NOT include per-paragraph footnote definitions (Task 15: bodies go to document queue)" do
       para_with_footnote = @doc.xpath("//hp:p[.//hp:footNote]", @ns).first
       skip "No paragraph with footnote found" unless para_with_footnote
 
       paragraph = Hwpx2md::Elements::Containers::Paragraph.new(para_with_footnote)
       text = paragraph.to_txt(nil)
 
-      assert_match(/\[\^\d+\]:/, text, "Paragraph text should include footnote definition")
+      # Paragraph text should have inline markers but NOT footnote body definitions
+      refute_match(/\[\^\d+\]:/, text, "Paragraph text should NOT include footnote definition (moved to document queue)")
     end
 
-    it "to_txt includes footnote text content" do
+    it "to_txt enqueues footnote content into document-level queue (Task 15)" do
       para_with_footnote = @doc.xpath("//hp:p[.//hp:footNote]", @ns).first
       skip "No paragraph with footnote found" unless para_with_footnote
 
-      paragraph = Hwpx2md::Elements::Containers::Paragraph.new(para_with_footnote)
-      text = paragraph.to_txt(nil)
+      queue = []
+      doc_props = { footnote_queue: queue }
+      paragraph = Hwpx2md::Elements::Containers::Paragraph.new(para_with_footnote, doc_props)
+      paragraph.to_txt(nil)
 
-      # The first footnote contains "footnote1 text"
-      assert_includes text, "footnote1 text", "Paragraph should include footnote text content"
+      # The queue should contain footnote content after processing
+      refute_empty queue, "Footnote queue should have entries after processing paragraph"
     end
   end
 

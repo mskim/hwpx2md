@@ -69,8 +69,8 @@ describe "Hwpx2md::Elements::Containers::Table" do
       # Check header row
       assert_includes markdown, "| H1 | H2 | H3 |"
 
-      # Check separator row
-      assert_includes markdown, "|:---|:---|:---|"
+      # Check separator row (Task 4: default separator has no colons)
+      assert_includes markdown, "|---|---|---|"
 
       # Check data rows
       assert_includes markdown, "| A1 | A2 | A3 |"
@@ -122,9 +122,10 @@ describe "Hwpx2md::Elements::Containers::Table" do
   end
 
   describe "#alignment_separator" do
-    it "returns left-aligned separators by default" do
+    it "returns plain separators by default (Task 4: no colons for default alignment)" do
       separator = @table.alignment_separator
-      assert_includes separator, ":---"
+      assert_includes separator, "---"
+      refute_includes separator, ":---"
     end
   end
 

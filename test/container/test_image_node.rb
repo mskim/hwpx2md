@@ -48,7 +48,7 @@ describe "Hwpx2md::Elements::Containers::ImageNode" do
 
     it "generates markdown with path" do
       markdown = @image.to_markdown("images/test.png")
-      assert_equal "![Test Caption](images/test.png)", markdown
+      assert_equal "![Test Caption](images/test.png)\n", markdown
     end
 
     it "generates HTML with path" do
@@ -97,9 +97,9 @@ describe "Hwpx2md::Elements::Containers::ImageNode" do
       assert_nil @image.caption
     end
 
-    it "uses 'image' as default alt text in markdown" do
+    it "uses empty alt text in markdown when no caption (Task 12: empty alt for GFM)" do
       markdown = @image.to_markdown("test.png")
-      assert_equal "![image](test.png)", markdown
+      assert_equal "![](test.png)\n", markdown
     end
   end
 

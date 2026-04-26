@@ -21,7 +21,7 @@ class TestTableConversion < Minitest::Test
 
     # Verify table content
     assert_includes content, "| 1-1 | 1-2 | 1-3 |"
-    assert_includes content, "|:---|:---|:---|"
+    assert_includes content, "|---|---|---|"
     assert_includes content, "| 2-1 | 2-2 | 2-3 |"
     assert_includes content, "| 3-1 | 3-2 | 3-3 |"
   end
