@@ -40,7 +40,7 @@ class CharPrTableTest < Minitest::Test
             <hh:bold/>
             <hh:italic/>
             <hh:underline type="SOLID"/>
-            <hh:strikeout type="SOLID"/>
+            <hh:strikeout shape="SOLID"/>
             <hh:supscript/>
           </hh:charPr>
         </hh:charProperties>
@@ -66,6 +66,18 @@ class CharPrTableTest < Minitest::Test
     XML
     table = parse(xml)
     refute table.flags["0"][:underline]
+  end
+
+  def test_strikeout_NONE_treated_as_no_strikethrough
+    xml = <<~XML
+      <hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head">
+        <hh:charProperties itemCnt="1">
+          <hh:charPr id="0"><hh:strikeout shape="NONE"/></hh:charPr>
+        </hh:charProperties>
+      </hh:head>
+    XML
+    table = parse(xml)
+    refute table.flags["0"][:strikethrough]
   end
 
   def test_lookup_unknown_id_returns_default_blank_flags

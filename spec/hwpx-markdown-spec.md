@@ -27,7 +27,7 @@ mediated by `charPrIDRef` produces no `**` wrapping).
 | `hh:charPr/hh:italic`                              | `*text*`                    |
 | bold + italic                                      | `***text***`                |
 | `hh:charPr/hh:underline[@type!="NONE"]`            | `<u>text</u>`               |
-| `hh:charPr/hh:strikeout[@type!="NONE"]`            | `~~text~~`                  |
+| `hh:charPr/hh:strikeout[@shape!="NONE"]`           | `~~text~~`                  |
 | `hh:charPr/hh:supscript`                           | `<sup>text</sup>`           |
 | `hh:charPr/hh:subscript`                           | `<sub>text</sub>`           |
 | `hh:charPr/@textColor`                             | ignored (no output)         |
