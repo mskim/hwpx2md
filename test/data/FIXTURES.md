@@ -88,6 +88,7 @@ Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the l
 - math_basic: equations wrapped in single `$...$` instead of `$$...$$` as required by spec [ref: spec § Block constructs — `hp:equation/hp:script` → `$$<latex>$$`]
 - hyperlink: gem does not implement hyperlink rendering — `hp:fieldBegin type="HYPERLINK"` and linked text are emitted as plain text instead of `[text](url)` [ref: spec § Block constructs — "hyperlink run → `[text](url)`"]
 - math_complex: golden regenerated 2026-04-26 — Phase 0 golden was inconsistent with the spec's "paragraph boundaries always emit \n\n" rule (it collapsed multiple consecutive empty source paragraphs into a single blank line, but math_basic.md preserves them). Updated to faithfully reflect spec-correct gem output.
+- table_spans: golden regenerated 2026-04-26 — hand-authored Phase-0 golden omitted the post-table blank line that HWPX's mandatory trailing empty paragraph should produce per the spec's `\n\n`-per-boundary rule. Updated to faithfully reflect spec-correct gem output. Same precedent as math_complex regeneration.
 
 ## Legacy fixtures
 

@@ -3,3 +3,5 @@
 <tr><td>A</td><td rowspan="2">Spans two rows (merged down) (merged from row 2)</td><td>B</td></tr>
 <tr><td>C</td><td>D</td></tr>
 </table>
+
+
