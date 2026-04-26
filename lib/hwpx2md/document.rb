@@ -277,26 +277,6 @@ module Hwpx2md
         "#{indent}#{counters[level]}. #{entry[:text]}"
       end
 
-      # Remove empty-paragraph sentinels ("\n") that are immediately adjacent to
-      # image markdown entries. HWPX wraps images in paragraphs flanked by empty
-      # structural paragraphs; these produce spurious blank lines when joined.
-      # ImageNode#to_markdown already includes a trailing "\n", so the image
-      # entry itself provides the blank-line gap — the adjacent sentinels are
-      # redundant.  Also strip a leading "\n" sentinel (secPr para) when images
-      # are present.
-      image_indices = content.each_index.select { |i| content[i].is_a?(String) && content[i].match?(/\A!\[/) }
-      if image_indices.any?
-        to_remove = image_indices.flat_map do |idx|
-          neighbors = []
-          neighbors << (idx - 1) if idx > 0 && content[idx - 1] == "\n"
-          neighbors << (idx + 1) if idx < content.size - 1 && content[idx + 1] == "\n"
-          neighbors
-        end
-        to_remove.unshift(0) if content.first == "\n"
-        to_remove.uniq!
-        content.delete_if.with_index { |_, i| to_remove.include?(i) }
-      end
-
       result = content.join("\n")
       # Ensure output always ends with a single newline (list items return
       # "- text" without trailing \n, regular paragraphs return "text\n" which

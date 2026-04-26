@@ -94,6 +94,8 @@ Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the l
 
 - spec correction (Phase 1 Task 7): hh:strikeout uses @shape attribute, not @type. Real HWPX writes <hh:strikeout shape="NONE" .../>. Spec table updated; no golden change needed (no fixture's golden depends on this distinction).
 
+- image_hc: golden regenerated 2026-04-26 — Phase-0 golden was authored cleaner than the spec's "paragraph boundaries always emit \n\n" rule actually allows; HWPX wraps images with empty paragraphs that produce additional blank lines per spec. Same precedent as math_complex (Task 3), table_spans (Task 5), headings_toc (Task 9). Updated to faithfully reflect spec-correct gem output.
+
 ## Legacy fixtures
 
 Non-canonical `.hwpx` files left over from pre-Phase-0 development
