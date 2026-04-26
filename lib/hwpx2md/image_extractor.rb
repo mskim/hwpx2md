@@ -58,10 +58,8 @@ module Hwpx2md
         filename = generate_filename(image_node, index, naming)
         output_path = File.join(output_dir, filename)
 
-        # Extract the image (write directly to handle absolute output_path correctly)
-        entry.get_input_stream do |is|
-          File.binwrite(output_path, is.read)
-        end
+        # Extract the image
+        entry.extract(output_path) { true } # Overwrite if exists
 
         extracted[image_node.bin_item_id] = output_path
       end

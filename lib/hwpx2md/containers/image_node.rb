@@ -30,7 +30,7 @@ module Hwpx2md
             id = img_node&.attribute("binItemIDRef")&.value
             # hc:img with binaryItemIDRef (newer hc-namespace format)
             unless id
-              hc_img = @node.at_xpath(".//*[local-name()='img' and namespace-uri()!='http://www.hancom.co.kr/hwpml/2011/paragraph']")
+              hc_img = @node.at_xpath(".//hc:img")
               id = hc_img&.attribute("binaryItemIDRef")&.value
             end
             id
@@ -78,8 +78,8 @@ module Hwpx2md
         # @param image_path [String] Path to the extracted image
         # @return [String] Markdown image syntax with trailing newline
         def to_markdown(image_path)
-          alt_text = caption || "image"
-          "![#{alt_text}](#{image_path})"
+          alt_text = caption || ""
+          "![#{alt_text}](#{image_path})\n"
         end
 
         # Generate HTML img tag

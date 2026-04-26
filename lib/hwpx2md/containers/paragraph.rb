@@ -152,12 +152,8 @@ module Hwpx2md
                       end
                       footnote_text_node = ctrl_node.at_xpath(".//hp:t")
                       queue = @document_properties[:footnote_queue]
-                      if footnote_text_node
-                        fn_text = footnote_text_node.content.strip
-                        if queue && !queue.any? { |n, _| n == footnote_number }
-                          queue << [footnote_number, fn_text]
-                        end
-                        @para_footnotes << [footnote_number, fn_text] unless @para_footnotes.any? { |n, _| n == footnote_number }
+                      if queue && footnote_text_node && !queue.any? { |n, _| n == footnote_number }
+                        queue << [footnote_number, footnote_text_node.content.strip]
                       end
                     else
                       # this is special characters
@@ -176,13 +172,6 @@ module Hwpx2md
               end
             elsif para_run.path =~ /hp:linesegarray/
               @para_text += "\n"
-            end
-          end
-          # Append inline footnote definitions (GFM style)
-          unless @para_footnotes.empty?
-            @para_text += "\n" unless @para_text.end_with?("\n")
-            @para_footnotes.each do |num, fn_text|
-              @para_text += "[^#{num}]: #{fn_text}\n"
             end
           end
           @para_text
