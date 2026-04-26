@@ -34,7 +34,7 @@ module Hwpx2md
       u = node.at_xpath("hh:underline", NS)
       f[:underline]     = !u.nil? && u["type"] != "NONE"
       s = node.at_xpath("hh:strikeout", NS)
-      f[:strikethrough] = !s.nil? && s["type"] != "NONE"
+      f[:strikethrough] = !s.nil? && s["shape"] != "NONE"
       f[:supscript]     = !node.at_xpath("hh:supscript", NS).nil?
       f[:subscript]     = !node.at_xpath("hh:subscript", NS).nil?
       f

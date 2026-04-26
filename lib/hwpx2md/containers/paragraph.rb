@@ -106,7 +106,8 @@ module Hwpx2md
                   end
                 # elsif run_node.path =~ /hp:t/
                 elsif run_node.name == 't'
-                  @para_text += run_node.content
+                  styled = wrap_with_charpr_styling(run_node.content, para_run)
+                  @para_text += styled
                 elsif run_node.name == 'script'
                   latex = eq2latex(run_node.content)
                   @para_text += "#{latex}"
@@ -121,8 +122,6 @@ module Hwpx2md
             @para_text += "[^#{footnote[1]}]:#{footnote[2]}\n"
             @para_text += "\n"
           end
-          @para_text.gsub!("**\n", "**")
-          @para_text.gsub!("\n!**", "!**")
           @para_text
         end
 
@@ -156,6 +155,30 @@ module Hwpx2md
         alias text to_s
 
         private
+
+        def wrap_with_charpr_styling(text, run_node)
+          charpr_table = @document_properties[:charpr_table]
+          return text unless charpr_table
+          return text if text.empty?
+
+          charpr_id = run_node["charPrIDRef"]
+          flags = charpr_table.lookup(charpr_id)
+
+          # Phase 1 Task 7: bold, italic, underline, strikethrough only.
+          # Spec nesting order outer→inner: <u> outermost, then ~~, then bold/italic.
+          # Sup/sub comes in Task 8.
+          out = text
+          if flags[:bold] && flags[:italic]
+            out = "***#{out}***"
+          elsif flags[:bold]
+            out = "**#{out}**"
+          elsif flags[:italic]
+            out = "*#{out}*"
+          end
+          out = "~~#{out}~~"     if flags[:strikethrough]
+          out = "<u>#{out}</u>"  if flags[:underline]
+          out
+        end
 
         # Returns the alignment if any, or nil if left
         def alignment

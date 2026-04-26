@@ -14,7 +14,7 @@ class GoldenParityTest < Minitest::Test
   # removing the entry or setting it to nil.
   PHASE_1_SKIPS = {
     "hyperlink"         => "phase-0:deviation-hyperlink-not-implemented",
-    "styles_basic"      => "phase-1:charpr-inline-styles",
+    "styles_basic"      => nil,
     "styles_nested"     => "phase-1:charpr-inline-styles",
     "headings_toc"      => "phase-1:toc-heading-mapping",
     "list_bullet"       => "phase-1:list-detection",
