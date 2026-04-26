@@ -21,7 +21,7 @@ class GoldenParityTest < Minitest::Test
     "table_spans"       => nil,
     "image_hc"          => nil,
     "image_hp_legacy"   => nil,
-    "footnotes"         => "phase-1:gfm-footnotes",
+    "footnotes"         => nil,
     "kitchen_sink"      => "phase-1:all-above",
   }.freeze
 

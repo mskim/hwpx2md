@@ -138,6 +138,7 @@ module Hwpx2md
         charpr_table: @charpr_table,
         style_table: @style_table,
         header_doc: @header_doc,
+        footnote_queue: @footnote_queue,
       }
     end
 
@@ -207,6 +208,7 @@ module Hwpx2md
     end
 
     def to_txt(assets_dir: nil)
+      @footnote_queue = []  # Array of [num, body_text] in document-position order of first reference
       content = []
 
       # Determine fixture basename for canonical asset naming
@@ -281,7 +283,16 @@ module Hwpx2md
       # Ensure output always ends with a single newline (list items return
       # "- text" without trailing \n, regular paragraphs return "text\n" which
       # the join already preserves; this covers the list-item case).
-      result.end_with?("\n") ? result : "#{result}\n"
+      result = result.end_with?("\n") ? result : "#{result}\n"
+
+      unless @footnote_queue.empty?
+        result += "\n"
+        @footnote_queue.each do |num, body|
+          result += "[^#{num}]: #{body}\n"
+        end
+      end
+
+      result
     end
 
     def to_markdown(assets_dir: nil)

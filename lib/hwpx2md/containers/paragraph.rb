@@ -141,7 +141,6 @@ module Hwpx2md
                     if ctrl_child.path =~ /hp:footNote/
                       auto_num_node = ctrl_node.at_xpath(".//hp:autoNum")
                       next unless auto_num_node
-                      auto_num_node_path = auto_num_node.path
                       footnote_number = auto_num_node.attributes["num"].value
                       unless @para_footnote_numbers.include?(footnote_number)
                         @para_text.chomp!
@@ -149,15 +148,9 @@ module Hwpx2md
                         @para_footnote_numbers << footnote_number
                       end
                       footnote_text_node = ctrl_node.at_xpath(".//hp:t")
-                      footnote_info = []
-                      node_path = footnote_text_node.path
-                      footnote_info << node_path
-                      footnote_info << footnote_number
-                      footnote_info << footnote_text_node.content
-                      para_footnote_nodes_path =
-                        @para_footnotes.map { |e| e[0] }
-                      unless para_footnote_nodes_path.include?(node_path)
-                        @para_footnotes << footnote_info
+                      queue = @document_properties[:footnote_queue]
+                      if queue && footnote_text_node && !queue.any? { |n, _| n == footnote_number }
+                        queue << [footnote_number, footnote_text_node.content.strip]
                       end
                     else
                       # this is special characters
@@ -176,11 +169,6 @@ module Hwpx2md
             elsif para_run.path =~ /hp:linesegarray/
               @para_text += "\n"
             end
-          end
-          @para_footnotes.each_with_index do |footnote, i|
-            @para_text += "\n" if i == 0
-            @para_text += "[^#{footnote[1]}]:#{footnote[2]}\n"
-            @para_text += "\n"
           end
           @para_text
         end
