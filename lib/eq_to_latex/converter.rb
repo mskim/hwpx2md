@@ -20,8 +20,11 @@ module EqToLatex
     # Convert Hangul equation script to LaTeX
     #
     # @param script [String] The equation in Hangul format
-    # @param dollar_sign [Boolean] Wrap output in $ signs for inline math
+    # @param dollar_sign [Boolean] When wrap: :inline, wrap output in single
+    #   $ signs (default true). Ignored when wrap: is :display or :none.
     # @param display_mode [Boolean] Add \displaystyle to sum/int operators
+    # @param wrap [Symbol] Output wrapping: :display ($$...$$), :inline
+    #   ($...$ or bare per dollar_sign:), or :none (raw LaTeX). Default :inline.
     # @return [String] LaTeX formatted equation
     def convert(script, dollar_sign: true, display_mode: false, wrap: :inline)
       result = @processor.pre_process(script)

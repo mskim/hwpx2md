@@ -401,7 +401,7 @@ module Hwpx2md
             when 'script'
               equation_text = node.content
               latex = begin
-                EqToLatex::Converter.new.convert(equation_text)
+                EqToLatex::Converter.new.convert(equation_text, wrap: :inline)
               rescue StandardError
                 equation_text
               end
