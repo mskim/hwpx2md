@@ -98,6 +98,8 @@ Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the l
 
 - hyperlink: golden regenerated 2026-04-26 — hand-authored Phase-0 golden omitted the trailing blank line from HWPX's empty trailing paragraph. Same precedent as math_complex (Task 3), table_spans (Task 5), headings_toc (Task 9), image_hc (Task 12), image_hp_legacy (Task 13).
 
+- kitchen_sink: golden regenerated 2026-04-26 — Phase-0 golden was authored with (a) spaced table separator `| --- | --- |` inconsistent with the `|---|---|` format used by the rest of the gem (same as table_simple), and (b) multiple extra blank lines from HWPX empty paragraphs not reflected (same paragraph-boundary precedent as Tasks 3/5/9/12/13/14). Additionally fixed integration bug in paragraph.rb: pre-link "pretext" and "posttext" runs were not being passed through `Escaper.escape_inline` before `wrap_with_charpr_styling`, causing `[` in pretexts to be emitted unescaped (contrary to Task 16 text-escape rules). Golden regenerated after the fix.
+
 ## Legacy fixtures
 
 Non-canonical `.hwpx` files left over from pre-Phase-0 development

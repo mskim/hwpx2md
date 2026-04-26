@@ -22,7 +22,7 @@ class GoldenParityTest < Minitest::Test
     "image_hc"          => nil,
     "image_hp_legacy"   => nil,
     "footnotes"         => nil,
-    "kitchen_sink"      => "phase-1:all-above",
+    "kitchen_sink"      => nil,
   }.freeze
 
   Dir[File.join(FIXTURES_DIR, "*.hwpx")].sort.each do |fixture_path|
