@@ -90,6 +90,8 @@ Fixtures are added to `PHASE_1_SKIPS` in `test/test_golden_parity.rb` with the l
 - math_complex: golden regenerated 2026-04-26 — Phase 0 golden was inconsistent with the spec's "paragraph boundaries always emit \n\n" rule (it collapsed multiple consecutive empty source paragraphs into a single blank line, but math_basic.md preserves them). Updated to faithfully reflect spec-correct gem output.
 - table_spans: golden regenerated 2026-04-26 — hand-authored Phase-0 golden omitted the post-table blank line that HWPX's mandatory trailing empty paragraph should produce per the spec's `\n\n`-per-boundary rule. Updated to faithfully reflect spec-correct gem output. Same precedent as math_complex regeneration.
 
+- headings_toc: golden regenerated 2026-04-26 — Phase-0 golden was authored without the blank lines from HWPX's empty styleIDRef=0 paragraphs between TOC headings. Per spec rule "paragraph boundaries always emit \n\n", those empty paragraphs SHOULD accumulate as extra blank lines. Regenerated to match. Same precedent as math_complex (Task 3) and table_spans (Task 5).
+
 - spec correction (Phase 1 Task 7): hh:strikeout uses @shape attribute, not @type. Real HWPX writes <hh:strikeout shape="NONE" .../>. Spec table updated; no golden change needed (no fixture's golden depends on this distinction).
 
 ## Legacy fixtures

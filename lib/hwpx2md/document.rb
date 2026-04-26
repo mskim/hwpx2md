@@ -231,17 +231,6 @@ module Hwpx2md
           end
         end
       end
-      # Remove whitespace-only entries that are adjacent to heading entries.
-      # These are HWPX structural artifacts (empty paragraphs between TOC-style
-      # headings) that should not produce extra blank lines in Markdown output.
-      # Whitespace-only entries between body paragraphs are preserved.
-      heading_pattern = /\A#/
-      content.reject!.with_index do |item, i|
-        next false unless item.strip.empty?
-        prev_is_heading = i > 0 && content[i - 1]&.match?(heading_pattern)
-        next_is_heading = content[i + 1]&.match?(heading_pattern)
-        prev_is_heading || next_is_heading
-      end
       content.join("\n")
     end
 
