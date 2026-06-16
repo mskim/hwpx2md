@@ -29,21 +29,28 @@ module Hwpx2md
       else
         @zip = Zip::File.open_buffer(path_or_io)
       end
-      document = @zip.glob('Contents/section*.xml').first
-      raise Errno::ENOENT if document.nil?
-      @document_xml = document.get_input_stream.read
-      
-      # NOTE: The run-merge gsub was removed in Task 8 because it collapsed
-      # adjacent runs with different charPrIDRef values (e.g. sup/sub), which
-      # made it impossible to apply per-run character styling (bold, italic,
-      # underline, sup, sub). Runs with the same charPrIDRef will be naturally
-      # concatenated by to_txt iteration; no merge is needed.
-      # @document_xml.gsub!(/</hp:t></hp:run><hp:run charPrIDRef=\"\d\d\"><hp:t>/, "")
-      # binding.pry if @document_xml =~/\*\*<\/hp:t><hp:t\scharStyleIDRef=\"\d\d\">/
-      @document_xml.gsub!(/<\/hp\:t><hp\:t\scharStyleIDRef=\"\d\d\">/, "")
-      @document_xml.gsub!(/<\/hp\:t><hp\:t>\*\*/, "**")
-      # path = File.expand_path("~/test/doc_test.xml")
-      # File.write(path, @document_xml)
+      # Hancom splits a document into one Contents/sectionN.xml per layout
+      # section. Read ALL of them (numeric order: section0, section1, …,
+      # section10, …) and merge into one document, otherwise everything past
+      # section0 is silently dropped.
+      section_entries = @zip.glob('Contents/section*.xml').sort_by do |entry|
+        entry.name[/section(\d+)\.xml/, 1].to_i
+      end
+      raise Errno::ENOENT if section_entries.empty?
+
+      section_xmls = section_entries.map do |entry|
+        xml = entry.get_input_stream.read
+        # NOTE: The run-merge gsub was removed in Task 8 because it collapsed
+        # adjacent runs with different charPrIDRef values (e.g. sup/sub), which
+        # made it impossible to apply per-run character styling (bold, italic,
+        # underline, sup, sub). Runs with the same charPrIDRef will be naturally
+        # concatenated by to_txt iteration; no merge is needed.
+        xml.gsub!(/<\/hp\:t><hp\:t\scharStyleIDRef=\"\d\d\">/, "")
+        xml.gsub!(/<\/hp\:t><hp\:t>\*\*/, "**")
+        xml
+      end
+
+      @document_xml = combine_section_xmls(section_xmls)
       @doc = Nokogiri::XML(@document_xml)
       # load_styles
       load_header
@@ -446,6 +453,20 @@ module Hwpx2md
     end
 
     private
+
+    # Merge multiple <hs:sec> section XML strings into one document so that
+    # `//hs:sec/*` walks every section in order. A single section is returned
+    # unchanged (byte-for-byte) to preserve existing single-section behavior.
+    def combine_section_xmls(xmls)
+      return xmls.first if xmls.length <= 1
+
+      bodies = xmls.map { |x| x.sub(/\A\s*<\?xml.*?\?>/m, "").strip }
+      # Reuse the namespace declarations from the first <hs:sec> on the wrapper
+      # root so the hp:/hs:/… prefixes resolve for the existing xpaths.
+      ns = bodies.first[/<hs:sec\b([^>]*)>/, 1].to_s
+      %(<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>) +
+        %(<hs:document#{ns}>#{bodies.join}</hs:document>)
+    end
 
     def load_styles
       @styles_xml = @zip.read('word/styles.xml')
