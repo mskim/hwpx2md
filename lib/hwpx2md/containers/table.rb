@@ -85,21 +85,24 @@ module Hwpx2md
         end
 
         # Emit the table as an HTML <table> block (used when spans are present)
-        def to_html_table
+        def to_html_table(bin_items: {}, image_paths: {})
           out = +"<table>\n"
           rows.each do |row|
-            out << "<tr>" << row.cells_for_html.map(&:to_html_td).join << "</tr>\n"
+            tds = row.cells_for_html.map do |cell|
+              cell.to_html_td(bin_items: bin_items, image_paths: image_paths)
+            end
+            out << "<tr>" << tds.join << "</tr>\n"
           end
           out << "</table>\n"
           out
         end
 
-        def to_markdown
+        def to_markdown(bin_items: {}, image_paths: {})
           return '' if rows.empty?
-          return to_html_table if has_spans?
+          return to_html_table(bin_items: bin_items, image_paths: image_paths) if has_spans?
 
           # Convert rows to markdown format
-          table_rows = rows.map { |row| row.to_markdown }
+          table_rows = rows.map { |row| row.to_markdown(bin_items: bin_items, image_paths: image_paths) }
 
           # If table has a header, add alignment separator after first row
           if has_header?

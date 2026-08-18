@@ -58,8 +58,11 @@ module Hwpx2md
           expanded_cells
         end
 
-        def to_markdown
-          "| " + expanded_cells.map { |cell| cell.to_markdown }.join(" | ") + " |"
+        def to_markdown(bin_items: {}, image_paths: {})
+          cells_md = expanded_cells.map do |cell|
+            cell.to_markdown(bin_items: bin_items, image_paths: image_paths)
+          end
+          "| " + cells_md.join(" | ") + " |"
         end
 
         alias_method :to_txt, :to_markdown
