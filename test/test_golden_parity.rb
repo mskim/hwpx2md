@@ -14,7 +14,7 @@ class GoldenParityTest < Minitest::Test
   # MIN_FIXTURES in the TypeScript port's golden-parity.test.ts, and it exists
   # for the same reason: a suite that can pass while measuring nothing is worse
   # than no suite, because it is believed.
-  MIN_FIXTURES = 17
+  MIN_FIXTURES = 18
 
   # Maps fixture basename -> optional skip reason.
   # Entries with a non-nil value are skipped; Phase 1 will un-skip by
