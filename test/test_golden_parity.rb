@@ -9,6 +9,13 @@ class GoldenParityTest < Minitest::Test
   FIXTURES_DIR = File.expand_path("data", __dir__)
   GOLDEN_DIR   = File.expand_path("golden", __dir__)
 
+  # The corpus is enumerated with Dir[], so a corpus that fails to arrive
+  # produces zero tests and a green run. This is the counterpart to
+  # MIN_FIXTURES in the TypeScript port's golden-parity.test.ts, and it exists
+  # for the same reason: a suite that can pass while measuring nothing is worse
+  # than no suite, because it is believed.
+  MIN_FIXTURES = 18
+
   # Maps fixture basename -> optional skip reason.
   # Entries with a non-nil value are skipped; Phase 1 will un-skip by
   # removing the entry or setting it to nil.
@@ -33,11 +40,17 @@ class GoldenParityTest < Minitest::Test
       skip_reason = PHASE_1_SKIPS[name]
       skip(skip_reason) if skip_reason
 
+      # FLUNK, never skip. A skip here is indistinguishable from a pass in the
+      # runner's summary, and that is not hypothetical: the corpus ran green for
+      # 15 fixtures over a defect that dropped 96 images and 1,796 characters,
+      # because nothing in it exercised the construct. A missing golden means
+      # this fixture measures NOTHING — say so loudly.
       unless File.exist?(fixture_path)
-        skip("fixture not yet authored: #{fixture_path}")
+        flunk("fixture missing: #{fixture_path}")
       end
       unless File.exist?(golden_path)
-        skip("golden not yet authored: #{golden_path}")
+        flunk("golden missing for #{name}: #{golden_path} — author it from the " \
+              "gem's output and READ it before committing")
       end
 
       # Wipe & recreate the assets dir ONCE before conversion.
@@ -56,6 +69,15 @@ class GoldenParityTest < Minitest::Test
           "  actual:   #{GoldenHelpers.asset_manifest(actual_assets_dir).inspect}"
       )
     end
+  end
+
+  def test_corpus_is_present
+    found = Dir[File.join(FIXTURES_DIR, "*.hwpx")].size
+    assert_operator(
+      found, :>=, MIN_FIXTURES,
+      "expected at least #{MIN_FIXTURES} fixtures in #{FIXTURES_DIR}, found #{found}. " \
+      "Raise MIN_FIXTURES when you add one; never lower it to make a run green."
+    )
   end
 
   private

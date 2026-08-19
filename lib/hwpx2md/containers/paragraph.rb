@@ -41,15 +41,26 @@ module Hwpx2md
           @paragraph_footnotes = []
         end
 
+        # Excludes anything living inside an hp:pic.
+        #
+        # An hp:pic carries its own caption at
+        #   hp:pic > hp:caption > hp:subList > hp:p > hp:run > hp:t
+        # and every query below uses a descendant axis, which reaches it. Left
+        # unscoped, the caption is spliced into the middle of the sentence it
+        # sits beside AND emitted a second time when its own run is visited at
+        # paragraph level — "우리나" + "이 태 섭" + "라는", then the name again.
+        # Caption text belongs to the image, as alt text, and nowhere else.
+        NOT_IN_PIC = "[not(ancestor::hp:pic)]"
+
         def self.tag
           "p"
         end
 
         # Array of text runs contained within paragraph
         def text_runs
-          runs = @node.xpath(".//hp:run")
+          runs = @node.xpath(".//hp:run#{NOT_IN_PIC}")
           runs.map do |r|
-            text_nodes = r.xpath(".//hp:t|.//hp:ctrl//hp:footNote")
+            text_nodes = r.xpath(".//hp:t#{NOT_IN_PIC}|.//hp:ctrl//hp:footNote")
             text_nodes.each do |t_node|
               if t_node.name == "t"
                 Containers::TextRun.new(t_node, @document_properties)
@@ -72,7 +83,7 @@ module Hwpx2md
           style_id = @node["styleIDRef"]
           style_table = @document_properties[:style_table]
           if style_table && (level = style_table.heading_level_for(style_id))
-            text = @node.xpath(".//hp:t").map(&:content).join.strip
+            text = @node.xpath(".//hp:t#{NOT_IN_PIC}").map(&:content).join.strip
             return "#{"#" * level} #{text}\n"
           end
 
@@ -99,7 +110,7 @@ module Hwpx2md
           # Sets of run indices to skip normal processing for
           skip_run_indices = link_spans.flat_map { |s| (s[:begin]..s[:end]).to_a }.to_set
 
-          para_nodes = @node.xpath(".//hp:run|.//hp:linesegarray")
+          para_nodes = @node.xpath(".//hp:run#{NOT_IN_PIC}|.//hp:linesegarray")
           para_nodes.each_with_index do |para_run, run_idx|
             if para_run.path =~ /hp:run/
               # Handle the run containing fieldBegin: emit pretexts, then start buffering
@@ -129,13 +140,13 @@ module Hwpx2md
 
               # For runs inside a link span, buffer text only
               if link_buffer && skip_run_indices.include?(run_idx)
-                para_run.xpath(".//hp:t").each do |t|
+                para_run.xpath(".//hp:t#{NOT_IN_PIC}").each do |t|
                   link_buffer += t.content
                 end
                 next
               end
 
-              run_nodes = para_run.xpath(".//hp:ctrl|.//hp:t|.//hp:script")
+              run_nodes = para_run.xpath(".//hp:ctrl#{NOT_IN_PIC}|.//hp:t#{NOT_IN_PIC}|.//hp:script#{NOT_IN_PIC}")
               run_nodes.each do |run_node|
                 if run_node.path =~ /hp:ctrl/
                   ctrl_node = run_node
@@ -216,7 +227,7 @@ module Hwpx2md
         # begin_run_pretexts: hp:t content in the fieldBegin run BEFORE the ctrl.
         # end_run_posttexts: hp:t content in the fieldEnd run AFTER the ctrl.
         def scan_hyperlink_spans
-          para_nodes = @node.xpath(".//hp:run|.//hp:linesegarray")
+          para_nodes = @node.xpath(".//hp:run#{NOT_IN_PIC}|.//hp:linesegarray")
           pending = {}  # fieldid -> span hash
           spans = []
 
@@ -274,7 +285,7 @@ module Hwpx2md
         end
 
         def run_text_only
-          @node.xpath(".//hp:t").map(&:content).join
+          @node.xpath(".//hp:t#{NOT_IN_PIC}").map(&:content).join
         end
 
         def list_descriptor_for_para_pr

@@ -248,19 +248,28 @@ module Hwpx2md
       @doc.xpath('//hs:sec/*').each do |node|
         case node.name
         when 'p'
-          # Check if paragraph contains a table
-          table_node = node.at_xpath('.//hp:tbl')
-          if table_node
-            content << parse_table_from(table_node).to_markdown
-          else
-            # Check for images in paragraph
-            pic_nodes = node.xpath('.//hp:pic')
+          bin_items = @image_extractor&.bin_items || {}
+          # FREE pics only — one with an hp:tc ancestor belongs to that cell,
+          # which renders and extracts it. Two paragraphs in chapter 07 of the
+          # reference manuscript hold BOTH a table and a free pic, so an
+          # "images or table" rule would either double-emit or drop.
+          pic_nodes = node.xpath('.//hp:pic[not(ancestor::hp:tc)]')
+          emit_pics = lambda do
             pic_nodes.each do |pic_node|
-              image_node = Elements::Containers::ImageNode.new(pic_node, bin_items: @image_extractor&.bin_items || {})
+              image_node = Elements::Containers::ImageNode.new(pic_node, bin_items: bin_items)
               if image_node.valid? && image_paths[image_node.bin_item_id]
                 content << image_node.to_markdown(image_paths[image_node.bin_item_id])
               end
             end
+          end
+
+          # Check if paragraph contains a table
+          table_node = node.at_xpath('.//hp:tbl')
+          if table_node
+            emit_pics.call
+            content << parse_table_from(table_node).to_markdown(bin_items: bin_items, image_paths: image_paths)
+          else
+            emit_pics.call
             # Add paragraph text
             para_text = parse_paragraph_from(node).to_txt(self)
             # para_text may be a String or a Hash sentinel (numbered list item)

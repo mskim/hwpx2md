@@ -68,8 +68,12 @@ module Hwpx2md
         def caption
           @caption ||= begin
             # Look for caption in hp:caption element
-            caption_node = @node.at_xpath(".//hp:caption//hp:t")
-            caption_node&.text&.strip
+            # EVERY hp:t, not just the first. at_xpath took one node, which is
+            # indistinguishable from correct on this corpus only because the
+            # extra nodes happen to be whitespace — a caption split across two
+            # styled runs would silently lose everything after the first.
+            text = @node.xpath(".//hp:caption//hp:t").map(&:content).join.strip
+            text.empty? ? nil : text
           end
         end
 
